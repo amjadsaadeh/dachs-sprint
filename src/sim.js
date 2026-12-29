@@ -34,12 +34,16 @@ function rnd(s) {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
-export function createRun(seed = 1, width = 1280) {
+const player = (x) => ({
+  x, h: 0, vx: 0, vh: 0, plat: 0, dropped: 0, spin: 0, spinRate: 0, coyote: 0, buffer: 0, want: '',
+  lives: TUNE.lives, out: false, fly: 0, shield: 0, grace: 0, downHeld: false,
+});
+
+export function createRun(seed = 1, width = 1280, count = 1) {
   const s = {
-    rng: seed | 0, width, t: 0, cam: 0, speed: TUNE.startSpeed, lives: TUNE.lives,
+    rng: seed | 0, width, t: 0, cam: 0, speed: TUNE.startSpeed,
     pears: 0, over: false, nextId: 1,
-    p: { x: width * 0.2, h: 0, vx: 0, vh: 0, plat: 0, dropped: 0, spin: 0, spinRate: 0, coyote: 0, buffer: 0, want: '' },
-    fly: 0, shield: 0, grace: 0, downHeld: false,
+    players: Array.from({ length: count }, (_, i) => player(width * (0.2 + 0.1 * i))),
     plats: [], obs: [], items: [],
     nextGround: 1700, nextLow: 1300, nextHigh: 2300, nextPower: 2400,
     events: [],
@@ -51,6 +55,9 @@ export function createRun(seed = 1, width = 1280) {
 export const score = (s) => Math.floor(s.cam / TUNE.pxPerPoint / 10) * 10 + s.pears * TUNE.pearPoints;
 export const baseSpeed = (cam) =>
   TUNE.startSpeed + (TUNE.topSpeed - TUNE.startSpeed) * (1 - Math.exp(-cam / TUNE.speedRamp));
+
+// The kite speeds up the town, but never under the feet of someone still running.
+export const camSpeed = (s) => s.speed * (s.players.every((p) => p.out || p.fly > 0) ? TUNE.flySpeedUp : 1);
 
 // ---------- level generation ----------
 const pear = (s, x, h) => s.items.push({ id: s.nextId++, kind: 'pear', x, h });
@@ -116,39 +123,41 @@ function cull(s) {
 }
 
 // ---------- one tick ----------
-// input: { move: -1..1, down: held, jump: pressed now, big: pressed now }
-export function step(s, input, dt = STEP) {
+// inputs: one { move: -1..1, down: held, jump: pressed now, big: pressed now } per player
+export function step(s, inputs, dt = STEP) {
   s.events.length = 0;
   if (s.over) return s;
-  const p = s.p;
   s.t += dt;
   s.speed = baseSpeed(s.cam);
-  s.cam += s.speed * (s.fly > 0 ? TUNE.flySpeedUp : 1) * dt;
-  s.grace = Math.max(0, s.grace - dt);
-  if (s.shield > 0 && (s.shield -= dt) <= 0) { s.shield = 0; s.grace = Math.max(s.grace, 0.4); s.events.push({ type: 'shieldEnd' }); }
-
-  p.vx += (input.move * TUNE.moveSpeed - p.vx) * Math.min(1, 14 * dt);
-  p.x = Math.max(50, Math.min(s.width * 0.75, p.x + p.vx * dt));
-  const wx = s.cam + p.x;
-
-  const downPressed = input.down && !s.downHeld;
-  s.downHeld = !!input.down;
-
-  if (s.fly > 0) {
-    s.fly -= dt;
-    p.h += (TUNE.flyHeight - p.h) * Math.min(1, 6 * dt);
-    p.vh = 0; p.plat = 0; p.spin = 0; p.spinRate = 0; p.buffer = 0; p.coyote = 0;
-    if (s.fly <= 0) { s.fly = 0; s.grace = Math.max(s.grace, TUNE.landGrace); }
-  } else walkAndJump(s, input, downPressed, wx, dt);
-
-  hits(s, wx);
+  s.cam += camSpeed(s) * dt;
+  s.players.forEach((p, who) => { if (!p.out) move(s, p, who, inputs[who], dt); });
   spawn(s);
   cull(s);
   return s;
 }
 
-function walkAndJump(s, input, downPressed, wx, dt) {
-  const p = s.p;
+function move(s, p, who, input, dt) {
+  p.grace = Math.max(0, p.grace - dt);
+  if (p.shield > 0 && (p.shield -= dt) <= 0) { p.shield = 0; p.grace = Math.max(p.grace, 0.4); s.events.push({ type: 'shieldEnd', who }); }
+
+  p.vx += (input.move * TUNE.moveSpeed - p.vx) * Math.min(1, 14 * dt);
+  p.x = Math.max(50, Math.min(s.width * 0.75, p.x + p.vx * dt));
+  const wx = s.cam + p.x;
+
+  const downPressed = input.down && !p.downHeld;
+  p.downHeld = !!input.down;
+
+  if (p.fly > 0) {
+    p.fly -= dt;
+    p.h += (TUNE.flyHeight - p.h) * Math.min(1, 6 * dt);
+    p.vh = 0; p.plat = 0; p.spin = 0; p.spinRate = 0; p.buffer = 0; p.coyote = 0;
+    if (p.fly <= 0) { p.fly = 0; p.grace = Math.max(p.grace, TUNE.landGrace); }
+  } else walkAndJump(s, p, who, input, downPressed, wx, dt);
+
+  hits(s, p, who, wx);
+}
+
+function walkAndJump(s, p, who, input, downPressed, wx, dt) {
   const over = (q) => wx + BODY.w / 2 > q.x && wx - BODY.w / 2 < q.x + q.w;
   const plat = s.plats.find((q) => q.id === p.plat);
   let standing = p.vh === 0 && (p.h === 0 || (plat && over(plat)));
@@ -162,7 +171,7 @@ function walkAndJump(s, input, downPressed, wx, dt) {
     // One full turn over the time a big jump takes to land where it started.
     p.spinRate = big ? (Math.PI * 2) / ((2 * TUNE.bigJump) / TUNE.gravity) : 0;
     p.spin = 0;
-    s.events.push({ type: big ? 'salto' : 'jump' });
+    s.events.push({ type: big ? 'salto' : 'jump', who });
   }
   p.buffer = Math.max(0, p.buffer - dt);
 
@@ -183,38 +192,42 @@ function walkAndJump(s, input, downPressed, wx, dt) {
   p.h = land ? land.h : 0;
   p.plat = land ? land.id : 0;
   p.vh = 0; p.dropped = 0; p.spin = 0; p.spinRate = 0;
-  s.events.push({ type: 'land' });
+  s.events.push({ type: 'land', who });
 }
 
-function hits(s, wx) {
-  const p = s.p;
+function hits(s, p, who, wx) {
   const found = s.items;
   s.items = []; // the kite adds its pear trail here while we loop
   const left = found.filter((i) => {
     const near = Math.abs(i.x - wx) < 44 && Math.abs(i.h - (p.h + BODY.h / 2)) < 58;
     if (!near) return true;
-    s.events.push({ type: i.kind, x: i.x, h: i.h });
+    s.events.push({ type: i.kind, who, x: i.x, h: i.h });
     if (i.kind === 'pear') s.pears++;
-    if (i.kind === 'shield') s.shield = TUNE.shieldTime;
+    if (i.kind === 'shield') p.shield = TUNE.shieldTime;
     if (i.kind === 'kite') {
-      s.fly = TUNE.flyTime;
-      const v = s.speed * TUNE.flySpeedUp;
+      p.fly = TUNE.flyTime;
+      const v = camSpeed(s);
       for (let x = v * 0.6; x < v * (TUNE.flyTime - 0.1); x += 95) pear(s, wx + x, TUNE.flyHeight + 35 + Math.sin(x / 190) * 22);
     }
     return false;
   });
   s.items = left.concat(s.items);
-  if (s.fly > 0) return;
+  if (p.fly > 0) return;
   for (const o of s.obs) {
     if (o.down) continue;
     const touch = Math.abs(o.x - wx) < (o.w + BODY.w) / 2 - 8 && p.h < o.h + o.tall - 6 && p.h + BODY.h > o.h;
     if (!touch) continue;
-    if (s.shield > 0) { o.down = s.t; s.events.push({ type: 'smash', x: o.x, h: o.h }); continue; }
-    if (s.grace > 0) continue;
+    if (p.shield > 0) { o.down = s.t; s.events.push({ type: 'smash', who, x: o.x, h: o.h }); continue; }
+    if (p.grace > 0) continue;
     o.down = s.t;
-    s.lives--;
-    s.grace = TUNE.hitGrace;
-    s.events.push({ type: 'hit', x: o.x, h: o.h });
-    if (s.lives <= 0) { s.over = true; s.events.push({ type: 'over' }); return; }
+    p.lives--;
+    p.grace = TUNE.hitGrace;
+    s.events.push({ type: 'hit', who, x: o.x, h: o.h });
+    if (p.lives > 0) continue;
+    // The run goes on for as long as anybody is left.
+    p.out = true;
+    s.over = s.players.every((q) => q.out);
+    s.events.push({ type: s.over ? 'over' : 'out', who });
+    return;
   }
 }

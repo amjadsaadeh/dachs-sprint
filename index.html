@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <title>Dachsprint</title>
-<meta name="claude:search" content="Dachsprint is a side-scrolling endless runner game. You steer a badger in a yellow scarf across old-town rooftops, jump or somersault over cardboard boxes, collect pears and grab a kite or an umbrella as power-ups. Three lives, rising speed and a local high-score list. Playable by keyboard, gamepad or touch. Illustrated sunset town.">
+<meta name="claude:search" content="Dachsprint is a side-scrolling endless runner game. You steer a badger in a yellow scarf across old-town rooftops, jump or somersault over cardboard boxes, collect pears and grab a kite or an umbrella as power-ups. Three lives, rising speed and a local high-score list. Couch co-op for two: a second player joins as a dolphin. Playable by keyboard, gamepad or touch. Illustrated sunset town.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#e4523f">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800&family=Titan+One&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
-<body data-screen="menu">
+<body data-screen="menu" data-players="1">
 <canvas id="game" aria-label="Game view"></canvas>
 
 <div id="hud">
-  <div class="left"><div id="lives" role="img" aria-label="3 lives"></div><div class="pears"><canvas data-icon="pear"></canvas><span id="pears">0</span></div></div>
+  <div class="left"><div class="team"><canvas data-icon="badger"></canvas><div id="lives0" class="lives" role="img" aria-label="Badger: 3 lives"></div></div><div class="team second"><canvas data-icon="dolphin"></canvas><div id="lives1" class="lives" role="img" aria-label="Dolphin: 3 lives"></div></div><div class="pears"><canvas data-icon="pear"></canvas><span id="pears">0</span></div></div>
   <div id="score">0</div>
   <button id="pause" aria-label="Pause"><i></i><i></i></button>
 </div>
@@ -28,10 +28,16 @@
   <header>
     <h1>Dachsprint</h1>
     <p>One badger, a whole town of roofs, and somebody left their moving boxes up here.</p>
-    <div class="row"><button id="play" class="main">Run</button><button class="sound">Sound on</button><span id="best"></span></div>
+    <div class="row"><button id="play" class="main">Run</button><button id="duo">2 players</button><button class="sound">Sound on</button><span id="best"></span></div>
   </header>
   <section id="help" aria-label="How to play">
     <dl class="keys"></dl>
+    <table id="duokeys">
+      <tr><th>2 players</th><th>Move</th><th>Dive</th><th>Jump</th><th>Salto</th></tr>
+      <tr><th>Badger</th><td>A D</td><td>S</td><td>Space</td><td>W</td></tr>
+      <tr><th>Dolphin</th><td>← →</td><td>↓</td><td>Enter</td><td>↑</td></tr>
+      <tr><td colspan="5">or gamepads: 1st badger, 2nd dolphin</td></tr>
+    </table>
     <ul>
       <li><canvas data-icon="stack"></canvas><b>Boxes</b><span>cost a life</span></li>
       <li><canvas data-icon="pear"></canvas><b>Pears</b><span>50 points</span></li>

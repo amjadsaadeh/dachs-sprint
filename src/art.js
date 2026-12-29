@@ -1,5 +1,5 @@
 // Everything drawn on the canvas. All shapes are made here in code.
-import { TUNE, OBSTACLES } from './sim.js';
+import { TUNE, OBSTACLES, camSpeed } from './sim.js';
 
 const INK = '#241327';
 const TAU = Math.PI * 2;
@@ -24,9 +24,50 @@ const ell = (g, x, y, rx, ry, rot = 0) => { g.beginPath(); g.ellipse(x, y, rx, r
 const paint = (g, fill, line = 4) => { g.fillStyle = fill; g.fill(); if (line) { g.lineWidth = line; g.strokeStyle = INK; g.stroke(); } };
 const poly = (g, pts) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); };
 
-// ---------- badger ----------
+// ---------- runners ----------
+// Badger and dolphin share the body, limbs, scarf and movement; tail and head are their own.
+const BADGER = {
+  fur: '#8b8492', belly: '#4c4452', arm: '#4c4452', legs: ['#4c4452', '#5d5464'], scarf: ['#ffc02e', '#d99a10'],
+  tail(g, swing) {
+    g.beginPath(); g.moveTo(-20, -34); g.quadraticCurveTo(-46, -44 + swing * 5, -44, -26); g.quadraticCurveTo(-34, -18, -18, -22); g.closePath(); paint(g, '#a9a3ac');
+  },
+  head(g) {
+    // white face, long snout, one dark stripe
+    const face = () => { g.beginPath(); g.moveTo(-14, -62); g.bezierCurveTo(-17, -88, 13, -93, 24, -77); g.quadraticCurveTo(43, -72, 43, -62); g.quadraticCurveTo(38, -52, 16, -51); g.quadraticCurveTo(-11, -48, -14, -62); g.closePath(); };
+    ell(g, -5, -84, 8, 8); paint(g, '#4c4452'); ell(g, -5, -84, 3.5, 3.5); paint(g, '#fbf3e6', 0);
+    face(); paint(g, '#fbf3e6');
+    g.save(); face(); g.clip(); poly(g, [[-20, -82], [14, -80], [34, -67], [30, -63], [12, -65], [-20, -63]]); paint(g, INK, 0); g.restore();
+    face(); g.lineWidth = 4; g.strokeStyle = INK; g.stroke();
+    ell(g, 13, -72, 4.4, 5); paint(g, '#fff', 0); ell(g, 14.5, -72, 2.4, 3.2); paint(g, INK, 0);
+    ell(g, 42, -65, 5.5, 4.8); paint(g, INK, 0);
+    g.beginPath(); g.moveTo(24, -57); g.quadraticCurveTo(30, -55, 34, -59); g.lineWidth = 2.5; g.stroke();
+  },
+};
+const DOLPHIN = {
+  fur: '#4fa3d9', belly: '#e9f6fb', arm: '#3787bd', legs: ['#2c6f9e', '#3787bd'], scarf: ['#ff5c4d', '#c23a3a'],
+  tail(g, swing) {
+    // tail stem ending in a fluke
+    const y = swing * 5;
+    g.beginPath(); g.moveTo(-14, -44); g.quadraticCurveTo(-32, -42, -42, -34 + y); g.quadraticCurveTo(-56, -48 + y, -62, -42 + y); g.quadraticCurveTo(-58, -32 + y, -50, -27 + y);
+    g.quadraticCurveTo(-56, -18 + y, -50, -10 + y); g.quadraticCurveTo(-40, -12 + y, -37, -24 + y); g.quadraticCurveTo(-28, -20, -14, -20); g.closePath(); paint(g, '#4fa3d9');
+  },
+  head(g) {
+    // fin on the crown, round forehead, slim beak with a pale underside
+    g.beginPath(); g.moveTo(-10, -76); g.quadraticCurveTo(-16, -94, -30, -97); g.quadraticCurveTo(-8, -104, 6, -86); g.closePath(); paint(g, '#3787bd');
+    const face = () => { g.beginPath(); g.moveTo(-14, -62); g.bezierCurveTo(-19, -90, 20, -98, 26, -73); g.quadraticCurveTo(38, -73, 47, -68); g.quadraticCurveTo(51, -63, 46, -60); g.quadraticCurveTo(32, -53, 16, -51); g.quadraticCurveTo(-11, -48, -14, -62); g.closePath(); };
+    face(); paint(g, '#4fa3d9');
+    g.save(); face(); g.clip(); g.beginPath(); g.moveTo(52, -64); g.lineTo(26, -64); g.quadraticCurveTo(6, -66, -16, -54); g.lineTo(-16, -40); g.lineTo(52, -40); g.closePath(); paint(g, '#e9f6fb', 0); g.restore();
+    face(); g.lineWidth = 4; g.strokeStyle = INK; g.stroke();
+    ell(g, 13, -74, 4.8, 5.6); paint(g, '#fff', 0); ell(g, 14.5, -74, 2.6, 3.5); paint(g, INK, 0);
+    g.beginPath(); g.moveTo(46, -64.5); g.lineTo(27, -64); g.quadraticCurveTo(22, -64, 20, -67); g.lineWidth = 2.5; g.stroke();
+  },
+};
+export const badger = (g, pose) => runner(g, BADGER, pose);
+export const dolphin = (g, pose) => runner(g, DOLPHIN, pose);
+export const CAST = [badger, dolphin]; // by player number
+
 // Origin is between the feet, facing right, about 86 px tall.
-export function badger(g, { run = 0, air = false, spin = 0, fly = false, t = 0, wave = false } = {}) {
+function runner(g, look, { run = 0, air = false, spin = 0, fly = false, t = 0, wave = false } = {}) {
   g.save();
   g.lineJoin = g.lineCap = 'round';
   g.translate(0, -40); g.rotate(spin + (fly ? 0.35 : 0)); g.translate(0, 40);
@@ -38,33 +79,24 @@ export function badger(g, { run = 0, air = false, spin = 0, fly = false, t = 0, 
     ell(g, 5, 19, 11, 6); paint(g, INK, 0);
     g.restore();
   };
-  leg(-swing, '#4c4452');
+  leg(-swing, look.legs[0]);
   g.translate(0, -bob);
-  // tail
-  g.beginPath(); g.moveTo(-20, -34); g.quadraticCurveTo(-46, -44 + swing * 5, -44, -26); g.quadraticCurveTo(-34, -18, -18, -22); g.closePath(); paint(g, '#a9a3ac');
+  look.tail(g, swing);
   // body
-  ell(g, 0, -36, 25, 23, -0.25); paint(g, '#8b8492');
-  g.save(); ell(g, 0, -36, 23, 21, -0.25); g.clip(); ell(g, 11, -27, 17, 17); paint(g, '#4c4452', 0); g.restore();
-  g.translate(0, bob); leg(swing, '#5d5464'); g.translate(0, -bob);
+  ell(g, 0, -36, 25, 23, -0.25); paint(g, look.fur);
+  g.save(); ell(g, 0, -36, 23, 21, -0.25); g.clip(); ell(g, 11, -27, 17, 17); paint(g, look.belly, 0); g.restore();
+  g.translate(0, bob); leg(swing, look.legs[1]); g.translate(0, -bob);
   // arm
   g.save(); g.translate(5, -42); g.rotate(wave ? -2.3 + Math.sin(t * 7) * 0.3 : fly ? -1.9 : air ? -1.2 : swing * 0.9);
-  g.beginPath(); g.roundRect(-6, -3, 12, 25, 6); paint(g, '#4c4452'); g.restore();
+  g.beginPath(); g.roundRect(-6, -3, 12, 25, 6); paint(g, look.arm); g.restore();
   // scarf tails
-  for (const [k, c] of [[1, '#d99a10'], [0, '#ffc02e']]) {
+  for (const [k, c] of [[1, look.scarf[1]], [0, look.scarf[0]]]) {
     const f = Math.sin(t * 11 + k) * 5;
     g.beginPath(); g.moveTo(-6, -58); g.quadraticCurveTo(-28, -66 + f + k * 7, -48, -54 - f + k * 9); g.lineTo(-46, -44 - f + k * 9); g.quadraticCurveTo(-26, -53 + f + k * 7, -5, -48); g.closePath(); paint(g, c, 3.5);
   }
-  // head: white face, long snout, one dark stripe
-  const face = () => { g.beginPath(); g.moveTo(-14, -62); g.bezierCurveTo(-17, -88, 13, -93, 24, -77); g.quadraticCurveTo(43, -72, 43, -62); g.quadraticCurveTo(38, -52, 16, -51); g.quadraticCurveTo(-11, -48, -14, -62); g.closePath(); };
-  ell(g, -5, -84, 8, 8); paint(g, '#4c4452'); ell(g, -5, -84, 3.5, 3.5); paint(g, '#fbf3e6', 0);
-  face(); paint(g, '#fbf3e6');
-  g.save(); face(); g.clip(); poly(g, [[-20, -82], [14, -80], [34, -67], [30, -63], [12, -65], [-20, -63]]); paint(g, INK, 0); g.restore();
-  face(); g.lineWidth = 4; g.strokeStyle = INK; g.stroke();
-  ell(g, 13, -72, 4.4, 5); paint(g, '#fff', 0); ell(g, 14.5, -72, 2.4, 3.2); paint(g, INK, 0);
-  ell(g, 42, -65, 5.5, 4.8); paint(g, INK, 0);
-  g.beginPath(); g.moveTo(24, -57); g.quadraticCurveTo(30, -55, 34, -59); g.lineWidth = 2.5; g.stroke();
+  look.head(g);
   // scarf band
-  g.beginPath(); g.moveTo(-13, -57); g.quadraticCurveTo(3, -43, 20, -51); g.lineTo(19, -42); g.quadraticCurveTo(1, -35, -15, -48); g.closePath(); paint(g, '#ffc02e', 3.5);
+  g.beginPath(); g.moveTo(-13, -57); g.quadraticCurveTo(3, -43, 20, -51); g.lineTo(19, -42); g.quadraticCurveTo(1, -35, -15, -48); g.closePath(); paint(g, look.scarf[0], 3.5);
   g.restore();
 }
 
@@ -170,7 +202,7 @@ function roof(g, scroll, W, y, bottom) {
 // view: { W, H, ground } in game pixels; lead: seconds since the last tick
 export function drawScene(g, s, view, { t, lead = 0, parts = [], menu = false, shake = 0 }) {
   const { W, H, ground } = view;
-  const cam = s.cam + lead * s.speed * (s.fly > 0 ? TUNE.flySpeedUp : 1);
+  const cam = s.cam + lead * camSpeed(s);
   const c = skyAt(s.cam);
   const sky = g.createLinearGradient(0, 0, 0, ground); sky.addColorStop(0, c.top); sky.addColorStop(1, c.low);
   g.fillStyle = sky; g.fillRect(0, 0, W, H);
@@ -194,28 +226,29 @@ export function drawScene(g, s, view, { t, lead = 0, parts = [], menu = false, s
     else { ell(g, 0, 0, 46, 46); g.fillStyle = 'rgba(255,255,255,.3)'; g.fill(); g.translate(0, -4); (i.kind === 'kite' ? kiteIcon : shieldIcon)(g, t); }
     g.restore();
   }
-  if (!menu) hero(g, s, Y, t);
+  // Player one is drawn last, so in front.
+  if (!menu) for (let i = s.players.length - 1; i >= 0; i--) if (!s.players[i].out) hero(g, s, s.players[i], CAST[i], Y, t);
   for (const q of parts) { g.globalAlpha = Math.max(0, q.life / q.max); g.fillStyle = q.color; if (q.text) { g.font = '26px "Titan One", sans-serif'; g.textAlign = 'center'; g.lineWidth = 6; g.strokeStyle = INK; g.strokeText(q.text, X(q.x), Y(q.h)); g.fillText(q.text, X(q.x), Y(q.h)); } else { ell(g, X(q.x), Y(q.h), q.r, q.r); g.fill(); } }
   g.globalAlpha = 1;
   g.restore();
 }
-function hero(g, s, Y, t) {
-  const p = s.p, y = Y(p.h);
+function hero(g, s, p, draw, Y, t) {
+  const y = Y(p.h);
   const floor = s.plats.reduce((m, q) => (q.h <= p.h + 1 && q.x < s.cam + p.x && q.x + q.w > s.cam + p.x ? Math.max(m, q.h) : m), 0);
   const far = Math.min(1, (p.h - floor) / 340);
   ell(g, p.x, Y(floor) + 4, 32 * (1 - far * 0.6), 6); g.fillStyle = 'rgba(20,8,30,.35)'; g.fill();
-  if (s.fly > 0) {
+  if (p.fly > 0) {
     g.beginPath(); g.moveTo(p.x + 22, y - 72); g.lineTo(p.x + 34, y - 118); g.lineWidth = 3; g.strokeStyle = INK; g.stroke();
     g.save(); g.translate(p.x + 34, y - 134); g.scale(1.15, 1.15); kiteIcon(g, t * 2); g.restore();
   }
   g.save(); g.translate(p.x, y + 2);
-  if (s.grace > 0 && Math.floor(t * 14) % 2) g.globalAlpha = 0.35;
-  badger(g, { run: s.cam / 34, air: p.h > floor + 2 || p.vh !== 0, spin: p.spin, fly: s.fly > 0, t });
+  if (p.grace > 0 && Math.floor(t * 14) % 2) g.globalAlpha = 0.35;
+  draw(g, { run: s.cam / 34, air: p.h > floor + 2 || p.vh !== 0, spin: p.spin, fly: p.fly > 0, t });
   g.restore();
   const ring = (r, left, color) => { g.beginPath(); g.arc(p.x, y - 42, r, -Math.PI / 2, -Math.PI / 2 + TAU * left); g.lineWidth = 7; g.strokeStyle = color; g.lineCap = 'round'; g.stroke(); };
-  if (s.shield > 0) {
-    ell(g, p.x, y - 42, 62, 62); g.fillStyle = s.shield < 1.5 && Math.floor(t * 8) % 2 ? 'rgba(60,220,205,.1)' : 'rgba(60,220,205,.32)'; g.fill();
-    ring(62, s.shield / TUNE.shieldTime, '#7df5e2');
+  if (p.shield > 0) {
+    ell(g, p.x, y - 42, 62, 62); g.fillStyle = p.shield < 1.5 && Math.floor(t * 8) % 2 ? 'rgba(60,220,205,.1)' : 'rgba(60,220,205,.32)'; g.fill();
+    ring(62, p.shield / TUNE.shieldTime, '#7df5e2');
   }
-  if (s.fly > 0) ring(74, s.fly / TUNE.flyTime, '#ff8a5c');
+  if (p.fly > 0) ring(74, p.fly / TUNE.flyTime, '#ff8a5c');
 }
