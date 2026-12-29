@@ -112,8 +112,9 @@ function hud() {
   const set = (k, v, f) => { if (shown[k] !== v) { shown[k] = v; f(v); } };
   set('score', score(run), (v) => { $('score').textContent = v; });
   set('pears', run.pears, (v) => { $('pears').textContent = v; });
-  run.players.forEach((p, n) => set('lives' + n, p.lives, (v) => {
+  run.players.forEach((p, n) => set('lives' + n, p.out && !run.over ? 'out' : p.lives, (v) => {
     const el = $('lives' + n);
+    if (v === 'out') { el.textContent = 'Find the lifebuoy!'; el.setAttribute('aria-label', `${NAMES[n]} is out`); return; }
     el.innerHTML = Array.from({ length: TUNE.lives }, (_, i) => HEART.replace('"F"', i < v ? '"#ff4b4b"' : '"#0005"')).join('');
     el.setAttribute('aria-label', `${NAMES[n]}: ${v} lives`);
   }));
@@ -134,6 +135,7 @@ function react(e) {
   if (e.type === 'smash') { burst(e.x, e.h + 35, 14, '#dda25c'); shake = 7; }
   if (e.type === 'hit') { burst(e.x, e.h + 35, 12, '#ff4b4b'); label(x, h + 110, '−1 life', '#ff7a6b'); shake = 16; }
   if (e.type === 'out') { burst(x, h + 40, 20, '#fff3dc'); label(x, h + 150, `${NAMES[e.who]} is out!`, '#fff3dc'); }
+  if (e.type === 'back') { burst(x, h + 40, 20, '#7df5e2'); label(x + 60, h - 170, `${NAMES[e.who]} is back!`, '#7df5e2'); }
 }
 function fade(dt) {
   shake = Math.max(0, shake - 45 * dt);

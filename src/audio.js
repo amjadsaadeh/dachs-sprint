@@ -27,6 +27,7 @@ export const sfx = {
   smash: () => tone(190, 60, 0.2, 'square', 0.13),
   hit: () => { tone(230, 55, 0.35, 'sawtooth', 0.2); tone(120, 40, 0.3, 'square', 0.12); },
   out: () => [60, 55, 48].forEach((n, i) => tone(hz(n), hz(n), 0.25, 'triangle', 0.18, later(0.2 + i * 0.14))),
+  back: () => [60, 64, 67, 72].forEach((n, i) => tone(hz(n), hz(n), 0.25, 'triangle', 0.18, later(i * 0.08))),
   over: () => [64, 60, 57, 52].forEach((n, i) => tone(hz(n), hz(n), 0.35, 'triangle', 0.2, later(0.25 + i * 0.2))),
 };
 

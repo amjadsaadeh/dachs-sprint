@@ -21,6 +21,10 @@ export const TUNE = {
   shieldTime: 6,
   hitGrace: 1.6,
   landGrace: 1,
+  reviveWait: 6, // seconds from going out until a lifebuoy can scroll into view
+  reviveEvery: 12, // seconds until the next one if it was missed
+  reviveGrace: 2.5,
+  reviveHeight: 420,
   pxPerPoint: 4,
   pearPoints: 50,
 };
@@ -45,7 +49,7 @@ export function createRun(seed = 1, width = 1280, count = 1) {
     pears: 0, over: false, nextId: 1,
     players: Array.from({ length: count }, (_, i) => player(width * (0.2 + 0.1 * i))),
     plats: [], obs: [], items: [],
-    nextGround: 1700, nextLow: 1300, nextHigh: 2300, nextPower: 2400,
+    nextGround: 1700, nextLow: 1300, nextHigh: 2300, nextPower: 2400, nextRevive: 0,
     events: [],
   };
   spawn(s);
@@ -71,6 +75,11 @@ function platform(s, x, h, w, hard) {
   s.plats.push({ id: s.nextId++, x, h, w });
   const roll = rnd(s);
   const end = x + w - 48;
+  if (x > s.nextRevive && s.players.some((p) => p.out)) {
+    s.items.push({ id: s.nextId++, kind: 'revive', x: x + w * 0.6, h: h + 38 });
+    s.nextRevive = x + s.speed * TUNE.reviveEvery;
+    return;
+  }
   if (x > s.nextPower && roll < 0.45) {
     s.items.push({ id: s.nextId++, kind: rnd(s) < 0.55 ? 'shield' : 'kite', x: x + w * 0.6, h: h + 38 });
     s.nextPower = x + s.speed * (8 + rnd(s) * 6);
@@ -195,6 +204,15 @@ function walkAndJump(s, p, who, input, downPressed, wx, dt) {
   s.events.push({ type: 'land', who });
 }
 
+// Everyone who is out drops back in from above, next to the rescuer, with one life.
+function revive(s, rescuer) {
+  s.players.forEach((p, who) => {
+    if (!p.out) return;
+    Object.assign(p, player(Math.max(50, rescuer.x - 70)), { h: TUNE.reviveHeight, lives: 1, grace: TUNE.reviveGrace });
+    s.events.push({ type: 'back', who });
+  });
+}
+
 function hits(s, p, who, wx) {
   const found = s.items;
   s.items = []; // the kite adds its pear trail here while we loop
@@ -204,6 +222,7 @@ function hits(s, p, who, wx) {
     s.events.push({ type: i.kind, who, x: i.x, h: i.h });
     if (i.kind === 'pear') s.pears++;
     if (i.kind === 'shield') p.shield = TUNE.shieldTime;
+    if (i.kind === 'revive') revive(s, p);
     if (i.kind === 'kite') {
       p.fly = TUNE.flyTime;
       const v = camSpeed(s);
@@ -212,6 +231,7 @@ function hits(s, p, who, wx) {
     return false;
   });
   s.items = left.concat(s.items);
+  if (s.players.every((q) => !q.out)) s.items = s.items.filter((i) => i.kind !== 'revive');
   if (p.fly > 0) return;
   for (const o of s.obs) {
     if (o.down) continue;
@@ -226,6 +246,7 @@ function hits(s, p, who, wx) {
     if (p.lives > 0) continue;
     // The run goes on for as long as anybody is left.
     p.out = true;
+    s.nextRevive = s.cam + s.width + s.speed * TUNE.reviveWait;
     s.over = s.players.every((q) => q.out);
     s.events.push({ type: s.over ? 'over' : 'out', who });
     return;

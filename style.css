@@ -24,8 +24,8 @@ button:focus-visible { outline: 4px solid #fff; outline-offset: 2px; }
 .team { margin-bottom: 4px; }
 .team canvas { width: 40px; height: 40px; background: var(--cream); border: 3px solid var(--ink); border-radius: 50%; }
 [data-players="1"] .team canvas, [data-players="1"] .second { display: none; }
-.lives { display: flex; gap: 5px; height: 26px; }
-.lives svg { width: 28px; height: 26px; }
+.lives { display: flex; gap: 5px; height: 26px; font: 18px/26px "Titan One", "Arial Black", sans-serif; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
+.lives svg { width: 28px; height: 26px; paint-order: normal; }
 .pears { display: flex; align-items: center; gap: 4px; font-size: 21px; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; }
 .pears canvas { width: 30px; height: 30px; }
 #pause { pointer-events: auto; justify-self: end; width: 48px; padding: 0; display: flex; justify-content: center; align-items: center; gap: 6px; }
