@@ -3,6 +3,15 @@
 An endless runner for the browser. A badger (*Dachs*) sprints across the roofs (*Dach*) of an
 old town; the town scrolls by itself and gets faster the further you get.
 
+![Title screen with the badger running past the town at sunset](docs/menu.png)
+
+## Screenshots
+
+| | |
+|---|---|
+| ![The badger upside down in mid-air above an awning](docs/salto.png) <br> A salto up to the high awnings | ![The badger hanging from a kite, following a trail of pears](docs/kite.png) <br> Kite: fly above everything |
+| ![The badger in a glowing bubble breaking through boxes at night](docs/umbrella.png) <br> Umbrella: smash through boxes | ![The game on a phone held sideways, with on-screen buttons](docs/phone.png) <br> Touch controls on a phone |
+
 ## Play
 
 ```
