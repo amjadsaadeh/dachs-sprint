@@ -13,6 +13,7 @@ const store = {
 if (matchMedia('(pointer: coarse)').matches) document.documentElement.dataset.input = 'touch';
 
 let screen = 'menu', view = { W: 1280, H: 720, ground: 600, scale: 1 };
+let players = 1; // 2 in couch co-op
 let run = createRun(7), parts = [], shake = 0, spare = 0, last = 0, clock = 0, overAt = 0;
 let sound = store.get('sound', true);
 
@@ -24,10 +25,12 @@ function go(name) {
   document.activeElement?.blur?.();
   resize();
 }
-function start() {
+function start(count) {
+  players = count;
+  document.body.dataset.players = count;
   audio.unlock();
   go('play'); // sizes the view first, so the run knows how far ahead to build
-  run = createRun((Math.random() * 2 ** 31) | 0, view.W);
+  run = createRun((Math.random() * 2 ** 31) | 0, view.W, players);
   parts = []; shake = 0; spare = 0;
 }
 function home() { run = createRun(7, view.W); parts = []; go('menu'); showBest(); }
@@ -37,16 +40,23 @@ function toggleSound() {
   sound = !sound; store.set('sound', sound); audio.unlock(); showSound();
 }
 function showSound() { audio.setSound(sound); document.querySelectorAll('.sound').forEach((b) => { b.textContent = sound ? 'Sound on' : 'Sound off'; }); }
-function showBest() { const top = store.get('scores', [])[0]; $('best').textContent = top ? `Best ${top.toLocaleString('en')}` : ''; }
+// Two players gather more pears than one, so each mode keeps its own list.
+const scoreList = (count) => (count === 2 ? 'scores2' : 'scores');
+function showBest() {
+  $('best').textContent = [['Best', 1], ['Best together', 2]].flatMap(([name, n]) => {
+    const top = store.get(scoreList(n), [])[0];
+    return top ? [`${name} ${top.toLocaleString('en')}`] : [];
+  }).join(' · ');
+}
 
 function finish() {
   overAt = performance.now();
-  const now = score(run), old = store.get('scores', []);
+  const now = score(run), old = store.get(scoreList(players), []);
   const all = [...old, now].sort((a, b) => b - a).slice(0, 5), rank = all.indexOf(now);
-  store.set('scores', all);
+  store.set(scoreList(players), all);
   $('verdict').textContent = rank === 0 && old.length ? 'New best run!' : 'Game over';
   $('final').textContent = now.toLocaleString('en');
-  $('detail').textContent = `${run.pears} pears in ${Math.round(run.t)} seconds`;
+  $('detail').textContent = `${run.pears} pears ${players === 2 ? 'together ' : ''}in ${Math.round(run.t)} seconds`;
   $('scores').replaceChildren(...all.map((v, i) => {
     const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('span');
     a.textContent = i === rank ? `${i + 1}. This run` : `${i + 1}.`; b.textContent = v.toLocaleString('en');
@@ -58,17 +68,21 @@ function finish() {
 const input = createInput({
   touchRoot: $('touch'),
   isPlaying: () => screen === 'play',
+  players: () => players,
   onMenu(what) {
     if (what === 'mute') return toggleSound();
     if (what === 'padLost') return pause();
     if (what === 'pause') return screen === 'paused' ? resume() : pause();
-    if (screen === 'menu') start();
+    if (what === 'duo') { if (screen === 'menu') start(2); return; }
+    if (screen === 'menu') start(1);
     else if (screen === 'paused') resume();
     // Someone still hammering jump should get to see their score.
-    else if (screen === 'over' && performance.now() - overAt > 700) start();
+    else if (screen === 'over' && performance.now() - overAt > 700) start(players);
   },
 });
-$('play').onclick = $('again').onclick = start;
+$('play').onclick = () => start(1);
+$('duo').onclick = () => start(2);
+$('again').onclick = () => start(players);
 $('resume').onclick = resume;
 $('pause').onclick = pause;
 document.querySelectorAll('.home').forEach((b) => { b.onclick = home; });
@@ -92,15 +106,18 @@ function resize() {
 addEventListener('resize', resize);
 
 const HEART = '<svg viewBox="0 0 28 26"><path d="M14 23C5 16 3 12 3 8.500 3 2.500 11 1.500 14 7 17 1.500 25 2.500 25 8.500 25 12 23 16 14 23Z" stroke="#241327" stroke-width="3" stroke-linejoin="round" fill="F"/></svg>';
+const NAMES = ['Badger', 'Dolphin'];
 const shown = {};
 function hud() {
   const set = (k, v, f) => { if (shown[k] !== v) { shown[k] = v; f(v); } };
   set('score', score(run), (v) => { $('score').textContent = v; });
   set('pears', run.pears, (v) => { $('pears').textContent = v; });
-  set('lives', run.lives, (v) => {
-    $('lives').innerHTML = Array.from({ length: TUNE.lives }, (_, i) => HEART.replace('"F"', i < v ? '"#ff4b4b"' : '"#0005"')).join('');
-    $('lives').setAttribute('aria-label', `${v} lives`);
-  });
+  run.players.forEach((p, n) => set('lives' + n, p.out && !run.over ? 'out' : p.lives, (v) => {
+    const el = $('lives' + n);
+    if (v === 'out') { el.textContent = 'Find the lifebuoy!'; el.setAttribute('aria-label', `${NAMES[n]} is out`); return; }
+    el.innerHTML = Array.from({ length: TUNE.lives }, (_, i) => HEART.replace('"F"', i < v ? '"#ff4b4b"' : '"#0005"')).join('');
+    el.setAttribute('aria-label', `${NAMES[n]}: ${v} lives`);
+  }));
 }
 
 // ---------- effects ----------
@@ -110,13 +127,15 @@ function burst(x, h, n, color) {
 const label = (x, h, text, color, vx = run.speed * 0.8) => parts.push({ x, h, vx, vh: 90, text, color, life: 0.8, max: 0.8, float: true });
 function react(e) {
   audio.sfx[e.type]?.();
-  const x = run.cam + run.p.x, h = run.p.h;
+  const p = run.players[e.who], x = run.cam + p.x, h = p.h;
   if (e.type === 'land' || e.type === 'jump' || e.type === 'salto') burst(x - 10, h + 4, 5, '#fff3dc');
   if (e.type === 'pear') { burst(e.x, e.h, 4, '#ffdf3d'); label(e.x, e.h + 40, '+50', '#ffdf3d', 0); }
   if (e.type === 'kite') label(x, h + 110, 'Kite!', '#ff9a7a');
   if (e.type === 'shield') label(x, h + 110, 'Umbrella!', '#7df5e2');
   if (e.type === 'smash') { burst(e.x, e.h + 35, 14, '#dda25c'); shake = 7; }
   if (e.type === 'hit') { burst(e.x, e.h + 35, 12, '#ff4b4b'); label(x, h + 110, '−1 life', '#ff7a6b'); shake = 16; }
+  if (e.type === 'out') { burst(x, h + 40, 20, '#fff3dc'); label(x, h + 150, `${NAMES[e.who]} is out!`, '#fff3dc'); }
+  if (e.type === 'back') { burst(x, h + 40, 20, '#7df5e2'); label(x + 60, h - 170, `${NAMES[e.who]} is back!`, '#7df5e2'); }
 }
 function fade(dt) {
   shake = Math.max(0, shake - 45 * dt);
@@ -129,14 +148,14 @@ function frame(ms) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (ms - last) / 1000 || 0);
   last = ms; clock += dt;
-  input.pollPad();
+  input.pollPads();
   if (screen === 'play') {
     spare += dt;
     let now = null;
     while (spare >= STEP) {
       spare -= STEP;
       // Presses go to the first tick of a frame, held directions to all of them.
-      now = now ? { ...now, jump: false, big: false } : input.take();
+      now = now ? now.map((i) => ({ ...i, jump: false, big: false })) : input.take();
       step(run, now);
       run.events.forEach(react);
       if (run.over) { finish(); break; }
@@ -156,6 +175,10 @@ function poster() {
   // The big badger next to the title; portrait screens get it between title and help.
   const tall = view.W / view.H < 1, k = tall ? 3.4 : Math.min(4.6, view.W / 300);
   g.save(); g.translate(view.W * (tall ? 0.52 : 0.78), view.ground - (tall ? 60 : 34)); g.scale(k, k);
+  // The dolphin peeks out from behind.
+  g.save(); g.translate(tall ? 48 : 34, -34); g.scale(0.62, 0.62);
+  art.dolphin(g, { run: calm.matches ? 2.4 : clock * 7 + 1.6, t: clock });
+  g.restore();
   art.badger(g, { run: calm.matches ? 0.8 : clock * 7, t: clock, wave: true });
   g.restore();
 }
@@ -181,6 +204,7 @@ for (const c of document.querySelectorAll('[data-icon]')) {
   if (kind === 'stack') { q.translate(0, 34); art.obstacle(q, 'stack'); }
   if (kind === 'pear') { q.scale(1.7, 1.7); q.translate(0, 4); art.pearIcon(q); }
   if (kind === 'kite') { q.scale(0.95, 0.95); q.translate(4, -8); art.kiteIcon(q); }
+  if (kind === 'badger' || kind === 'dolphin') { q.scale(1.05, 1.05); q.translate(-13, 72); art[kind](q, { run: 0.8 }); }
   if (kind === 'shield') { q.scale(1.4, 1.4); art.shieldIcon(q); }
 }
 
