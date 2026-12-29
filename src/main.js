@@ -171,10 +171,10 @@ function frame(ms) {
 }
 function poster() {
   // The big badger next to the title; portrait screens get it between title and help.
-  const tall = view.W / view.H < 1, k = tall ? 3.4 : Math.min(4.6, view.W / 300);
-  g.save(); g.translate(view.W * (tall ? 0.52 : 0.78), view.ground - (tall ? 60 : 34)); g.scale(k, k);
-  // The dolphin peeks out from behind.
-  g.save(); g.translate(tall ? 48 : 34, -34); g.scale(0.62, 0.62);
+  const tall = view.W / view.H < 1, k = tall ? 3 : Math.min(3.4, view.W / 390);
+  g.save(); g.translate(view.W * (tall ? 0.4 : 0.73), view.ground - (tall ? 120 : 34)); g.scale(k, k);
+  // The dolphin runs behind, at the same scale so that all pixels are the same size.
+  g.save(); g.translate(54, -33);
   art.dolphin(g, { run: calm.matches ? 2.4 : clock * 7 + 1.6, t: clock });
   g.restore();
   art.badger(g, { run: calm.matches ? 0.8 : clock * 7, t: clock, wave: true });
