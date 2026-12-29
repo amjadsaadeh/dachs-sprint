@@ -88,6 +88,31 @@ test('two players: a kite does not speed up the town for the one still running',
   a.out = true; assert.equal(camSpeed(s), s.speed * TUNE.flySpeedUp);
 });
 
+test('two players: a lifebuoy appears only while someone is out, and brings them back', () => {
+  const s = createRun(3, 1280, 2), [a, b] = s.players;
+  const buoys = () => s.items.filter((i) => i.kind === 'revive');
+  const run = (seconds, until = () => false) => { for (let i = 0; i < seconds / STEP && !until(); i++) { a.grace = 1; if (!b.out) b.grace = 1; step(s, idle, idle); } };
+  run(30);
+  assert.equal(buoys().length, 0);
+  b.lives = 1; b.grace = 0; s.obs.push({ id: 9e7, kind: 'stack', x: s.cam + b.x, h: b.h, w: 72, tall: 66, down: 0 });
+  step(s, idle, idle);
+  assert.ok(b.out);
+  const left = s.t;
+  run(20, () => buoys().some((i) => i.x < s.cam + s.width));
+  assert.ok(s.t - left > 5 && s.t - left < 15, `in view after ${s.t - left}s`);
+  run(20, () => buoys().some((i) => i.x < s.cam - 100));
+  run(20, () => buoys().some((i) => i.x > s.cam + a.x)); // missed one, the next one comes
+  const next = buoys().at(-1);
+  assert.ok(next.x > s.cam + a.x);
+  a.h = next.h - 35; a.vh = 0; next.x = s.cam + a.x;
+  step(s, idle, idle);
+  assert.ok(!b.out && b.lives === 1 && b.grace > 2 && a.lives === 3);
+  assert.equal(buoys().length, 0);
+  assert.ok(s.events.some((e) => e.type === 'back' && e.who === 1));
+  for (let i = 0; i < 240; i++) { b.grace = 1; step(s, idle, idle); }
+  assert.ok(b.h < TUNE.reviveHeight && b.vh === 0);
+});
+
 // A look-ahead player that only presses buttons ten times a second must be able
 // to finish without a scratch: otherwise the generator builds impossible spots.
 test('generated levels are always survivable without power-ups', () => {

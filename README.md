@@ -44,6 +44,8 @@ Click **2 players** on the title screen, or press 2 on the keyboard or Y on a co
 - The keys keep working next to the controllers, so one controller and one keyboard are enough.
 - Each player has three lives and their own kite and umbrella. Pears and score are shared.
 - When one player is out, the other keeps running; the run ends when both are out.
+- **Lifebuoy**: appears on an awning a few seconds after a player goes out, and again if you miss
+  it. Grab it to bring your partner back with one life.
 - The kite only speeds up the town when nobody is left on the roofs.
 - Many keyboards miss some combinations of three or more keys. If jumps get lost, use a controller.
 

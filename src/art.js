@@ -68,6 +68,14 @@ export function shieldIcon(g, t = 0) {
   g.beginPath(); g.moveTo(-10, 1); g.quadraticCurveTo(-9, -20, 0, -25); g.quadraticCurveTo(9, -20, 10, 1); g.lineWidth = 3; g.stroke();
   g.restore();
 }
+export function buoyIcon(g, t = 0) {
+  g.save(); g.rotate(Math.sin(t * 2.5) * 0.2);
+  const ring = (r, w, color, from = 0, to = TAU) => { g.beginPath(); g.arc(0, 0, r, from, to); g.lineWidth = w; g.strokeStyle = color; g.lineCap = 'butt'; g.stroke(); };
+  ring(20, 22, INK); ring(20, 14, '#fff3dc');
+  for (let i = 0; i < 4; i++) ring(20, 14, '#ff5c4d', i * TAU / 4 + 0.4, i * TAU / 4 + 1.17);
+  g.restore();
+}
+const POWER = { kite: kiteIcon, shield: shieldIcon, revive: buoyIcon };
 function awning(g, x, y, w) {
   g.lineJoin = 'round';
   g.strokeStyle = INK; g.lineWidth = 5; g.beginPath();
@@ -150,7 +158,7 @@ export function drawScene(g, s, view, { t, lead = 0, parts = [], menu = false, s
     if (X(i.x) > W + 40) continue;
     g.save(); g.translate(X(i.x), Y(i.h) + Math.sin(t * 4 + i.x) * 3);
     if (i.kind === 'pear') pearIcon(g, t + i.x / 300);
-    else { ell(g, 0, 0, 46, 46); g.fillStyle = 'rgba(255,255,255,.3)'; g.fill(); g.translate(0, -4); (i.kind === 'kite' ? kiteIcon : shieldIcon)(g, t); }
+    else { ell(g, 0, 0, 46, 46); g.fillStyle = 'rgba(255,255,255,.3)'; g.fill(); if (i.kind !== 'revive') g.translate(0, -4); POWER[i.kind](g, t); }
     g.restore();
   }
   // Player one is drawn last, so in front.
