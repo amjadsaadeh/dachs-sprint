@@ -19,6 +19,7 @@ export function createInput({ onMenu, isPlaying, players, touchRoot }) {
   const maps = () => (players() === 2 ? DUO : SOLO);
   const press = (who, a) => { if (a === 'jump' || a === 'big') pressed[who][a] = true; };
   const device = (d) => {
+    if (document.documentElement.dataset.input === d) return; // called on every tap; setting it again would redraw the help
     document.documentElement.dataset.input = d;
     if (d !== 'touch') document.documentElement.dataset.second = 'yes'; // something for a second player to hold
   };
