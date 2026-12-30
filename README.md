@@ -75,6 +75,7 @@ make sure no spot is impossible to survive.
 Every push to `main` runs the tests and then publishes the game to GitHub Pages
 (`.github/workflows/pages.yml`). Only `index.html`, `style.css`, `src/` and `fonts/` go online;
 add any new top-level file or folder the game needs to the "Collect the site" step.
+Pull requests run the tests only.
 
 One-time setup: in the repository settings under **Pages**, set **Source** to **GitHub Actions**.
 A private repository needs a paid GitHub plan for this.
