@@ -16,7 +16,9 @@ const px = (v) => Math.round(v / PX);
 const cache = new Map();
 function cached(key, make) {
   let v = cache.get(key);
-  if (!v) { if (cache.size > 900) cache.clear(); cache.set(key, v = make()); }
+  if (v) cache.delete(key); // and back in at the end, so the front holds what was unused the longest
+  else { v = make(); if (cache.size >= 900) cache.delete(cache.keys().next().value); }
+  cache.set(key, v);
   return v;
 }
 function sheet(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
@@ -38,19 +40,24 @@ function bake(key, w, h, ox, oy, draw, k = 1) {
 const put = (g, s, x, y) => g.drawImage(s.c, Math.round(x) - s.ox, Math.round(y) - s.oy);
 
 // Moves what was just drawn on the scratch canvas into the sprite as hard pixels.
+const word = new Uint32Array(1), bytes = new Uint8Array(word.buffer);
+const pack = (c) => { bytes.set(hex(c)); bytes[3] = 255; return word[0]; }; // a colour as one 32-bit pixel
 function commit(g, color, line, rim) {
-  const { out, w, h } = pen, src = g.getImageData(0, 0, w, h).data;
+  const { out, w, h } = pen, src = g.getImageData(0, 0, w, h).data, to = new Uint32Array(out.data.buffer);
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.restore();
-  const on = (x, y) => x >= 0 && y >= 0 && x < w && y < h && src[(y * w + x) * 4 + 3] > 115;
-  const dot = (x, y, c) => { if (x >= 0 && y >= 0 && x < w && y < h) out.data.set([...c, 255], (y * w + x) * 4); };
-  const each = (f) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (on(x, y)) f(x, y); };
-  const ink = hex(INK), base = hex(color), lit = hex(mix(color, '#ffffff', 0.3)), dim = hex(mix(color, '#3a1a4a', 0.28));
-  if (line) each((x, y) => {
-    if (on(x - 1, y) && on(x + 1, y) && on(x, y - 1) && on(x, y + 1)) return;
-    const r = pen.line;
-    for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) if (a * a + b * b <= r * r + (r > 1 ? 1 : 0)) dot(x + a, y + b, ink);
-  });
-  each((x, y) => dot(x, y, !rim ? base : !on(x, y + pen.rim) || !on(x + pen.rim, y + pen.rim) ? dim : !on(x, y - pen.rim) ? lit : base));
+  // The mask has a margin, so looking past the edge finds nothing instead of the next row.
+  const m = Math.max(pen.rim, 1), W = w + m * 2, mask = new Uint8Array(W * (h + m * 2)), found = [];
+  for (let y = 0, i = 3; y < h; y++) for (let x = 0; x < w; x++, i += 4) if (src[i] > 115) { const at = (y + m) * W + x + m; mask[at] = 1; found.push(at); }
+  if (line) {
+    const ink = pack(INK), r = pen.line, round = r * r + (r > 1 ? 1 : 0);
+    for (const at of found) {
+      if (mask[at - 1] && mask[at + 1] && mask[at - W] && mask[at + W]) continue;
+      const x = (at % W) - m, y = Math.floor(at / W) - m;
+      for (let b = Math.max(-r, -y); b <= r && y + b < h; b++) for (let a = Math.max(-r, -x); a <= r && x + a < w; a++) if (a * a + b * b <= round) to[(y + b) * w + x + a] = ink;
+    }
+  }
+  const base = pack(color), lit = pack(mix(color, '#ffffff', 0.3)), dim = pack(mix(color, '#3a1a4a', 0.28)), d = pen.rim;
+  for (const at of found) to[(Math.floor(at / W) - m) * w + (at % W) - m] = !rim ? base : !mask[at + d * W] || !mask[at + d * W + d] ? dim : !mask[at - d * W] ? lit : base;
 }
 
 // Sky, sun and three rows of houses for each time of day.
@@ -59,12 +66,13 @@ const TIMES = [
   { top: '#0f2350', low: '#2f7391', sun: '#f3f0da', rows: ['#27597a', '#1a3f61', '#122a49'], glow: 1 },
   { top: '#3fa5b8', low: '#ffe9bd', sun: '#fff8d6', rows: ['#8dbdb6', '#5597a0', '#2f6c7e'], glow: 0.1 },
 ];
-function skyAt(cam) {
+const skyKey = (cam) => { const at = (cam / 20000) % TIMES.length; return `${Math.floor(at)}/${Math.floor(Math.max(0, (at % 1) * 3 - 2) * 8) / 8}`; };
+const skyAt = (cam) => cached(`tones/${skyKey(cam)}`, () => {
   const at = (cam / 20000) % TIMES.length;
   const a = TIMES[Math.floor(at)], b = TIMES[(Math.floor(at) + 1) % TIMES.length];
   const t = Math.floor(Math.max(0, (at % 1) * 3 - 2) * 8) / 8; // fades in steps
-  return { key: `${Math.floor(at)}/${t}`, top: mix(a.top, b.top, t), low: mix(a.low, b.low, t), sun: mix(a.sun, b.sun, t), rows: a.rows.map((c, i) => mix(c, b.rows[i], t)), glow: a.glow + (b.glow - a.glow) * t };
-}
+  return { key: skyKey(cam), top: mix(a.top, b.top, t), low: mix(a.low, b.low, t), sun: mix(a.sun, b.sun, t), rows: a.rows.map((c, i) => mix(c, b.rows[i], t)), glow: a.glow + (b.glow - a.glow) * t };
+});
 
 const ell = (g, x, y, rx, ry, rot = 0) => { g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, TAU); };
 // line: ink outline, rim: lit top and shaded bottom edge
@@ -296,7 +304,13 @@ export function icon(canvas, kind) {
 
 // ---------- hard-edged helpers, in art pixels ----------
 const box = (g, c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
-function disc(g, color, cx, cy, rx, ry = rx) {
+// A disc is dozens of rows, so it is made once and then copied.
+const disc = (g, color, cx, cy, rx, ry = rx) => put(g, cached(`disc/${color}/${rx}/${ry}`, () => {
+  const ox = Math.ceil(rx), oy = Math.ceil(ry), c = sheet(ox * 2, oy * 2);
+  rowsOf(c.getContext('2d'), color, ox, oy, rx, ry);
+  return { c, ox, oy };
+}), cx, cy);
+function rowsOf(g, color, cx, cy, rx, ry) {
   g.fillStyle = color;
   for (let y = -Math.ceil(ry); y < ry; y++) {
     const half = Math.round(rx * Math.sqrt(Math.max(0, 1 - ((y + 0.5) / ry) ** 2)));
@@ -308,8 +322,9 @@ function wire(g, color, x0, y0, x1, y1) {
   g.fillStyle = color;
   for (let i = 0; i <= n; i++) g.fillRect(Math.round(x0 + ((x1 - x0) * i) / n), Math.round(y0 + ((y1 - y0) * i) / n), 1, 1);
 }
+let fontReady = false;
 function text(g, str, color, x, y) {
-  const font = '8px "Press Start 2P"', ready = document.fonts.check(font);
+  const font = '8px "Press Start 2P"', ready = fontReady ||= document.fonts.check(font);
   const draw = () => bake(`text/${str}/${color}/${ready}`, str.length * 8 + 6, 14, str.length * 4 + 3, 7, (q) => {
     q.setTransform(1, 0, 0, 1, 0, 0);
     q.font = ready ? font : 'bold 9px monospace'; q.textBaseline = 'alphabetic'; q.fillText(str, 3, 11);
@@ -336,11 +351,13 @@ function skySheet(sky, ground, rows) {
 }
 const HALO = 50, SUN = 37;
 const sunSheet = (sky) => cached(`sun/${sky.key}`, () => {
-  const c = sheet(HALO * 2, HALO * 2), g = c.getContext('2d');
+  const c = sheet(HALO * 2, HALO * 2), g = c.getContext('2d'), out = new ImageData(HALO * 2, HALO * 2);
+  const to = new Uint32Array(out.data.buffer), color = pack(sky.sun);
   for (let y = 0; y < HALO * 2; y++) for (let x = 0; x < HALO * 2; x++) {
     const d = Math.hypot(x + 0.5 - HALO, y + 0.5 - HALO);
-    if (d < SUN || (d < HALO && (1 - (d - SUN) / (HALO - SUN)) * 0.6 > (BAYER[(y % 4) * 4 + (x % 4)] + 0.5) / 16)) box(g, sky.sun, x, y, 1, 1);
+    if (d < SUN || (d < HALO && (1 - (d - SUN) / (HALO - SUN)) * 0.6 > (BAYER[(y % 4) * 4 + (x % 4)] + 0.5) / 16)) to[y * HALO * 2 + x] = color;
   }
+  g.putImageData(out, 0, 0);
   return { c, ox: HALO, oy: HALO };
 });
 
@@ -398,14 +415,19 @@ function skyline(g, layer, sky, scroll, cols, base) {
 }
 const BULBS = ['#ffc02e', '#ff5c4d', '#23b7b0', CREAM];
 const bulb = (color) => bake(`bulb/${color}`, 12, 14, 6, 6, (g) => { ell(g, 0, 0, 7.5, 9); paint(g, color); });
+const span = 140, sag = (u) => Math.round(73 * u * (1 - u));
+const cord = () => cached('cord', () => {
+  const c = sheet(span, 24), g = c.getContext('2d');
+  for (let k = 0; k < span; k++) {
+    const a = sag(k / span), b = sag((k + 1) / span);
+    box(g, INK, k, Math.min(a, b), 1, Math.max(1, Math.abs(b - a)));
+  }
+  return { c, ox: 0, oy: 0 };
+});
 function lanterns(g, scroll, cols, y, t) {
-  const span = 140, sag = (u) => Math.round(73 * u * (1 - u));
   for (let i = Math.floor(scroll / span) - 1; i * span - scroll < cols; i++) {
     const x = i * span - scroll;
-    for (let k = 0; k < span; k++) {
-      const a = sag(k / span), b = sag((k + 1) / span);
-      box(g, INK, x + k, y + Math.min(a, b), 1, Math.max(1, Math.abs(b - a)));
-    }
+    put(g, cord(), x, y);
     for (let k = 1; k < 6; k++) {
       const lx = x + Math.round((k / 6) * span), ly = y + sag(k / 6) + 5 + Math.round(Math.sin(t * 2 + k + i) * 0.7);
       disc(g, 'rgba(255,220,130,.18)', lx, ly, 8);
@@ -430,6 +452,46 @@ function roof(g, scroll, cols, y, rows) {
   box(g, INK, 0, y, cols, 6); box(g, '#8fe3cf', 0, y + 1, cols, 3); box(g, '#c9f7e6', 0, y + 1, cols, 1);
   // Gutter joints, so the edge shows the speed too.
   for (let x = -(scroll % 32); x < cols; x += 32) box(g, '#4fae9f', x, y + 1, 1, 3);
+}
+
+// ---------- drawing ahead ----------
+// Making a sprite takes far longer than copying it. Whatever is about to come into view is made
+// here a little at a time; left to drawScene, a new sky alone would mean two dozen houses in one frame.
+const AHEAD = 1600; // game units
+function* upcoming(s, { cols, rows, ground }) {
+  for (const q of s.plats) if (px(q.x - s.cam) < cols + 200) yield () => awningSprite(px(q.w));
+  for (const cam of [s.cam, s.cam + AHEAD]) {
+    const sky = skyAt(cam);
+    yield () => skySheet(sky, px(ground), rows);
+    yield () => sunSheet(sky);
+    for (let layer = 0; layer < 3; layer++) {
+      const tile = tileOf(layer), from = px(s.cam * (0.08 + layer * 0.11)), to = px(cam * (0.08 + layer * 0.11)) + cols + EAVE + tile;
+      for (let i = Math.floor(from / tile) - 1; i * tile < to; i++) yield () => house(i, layer, sky);
+    }
+  }
+  for (let n = 0; n < s.players.length; n++) {
+    const who = BY_PLAYER[n];
+    for (let flap = 0; flap < 4; flap++) {
+      const pose = { flap: angle(flap, 4) + 0.01 };
+      for (let run = 0; run < RUN; run++) yield () => runnerSprite(who, { ...pose, run: angle(run, RUN) + 0.01 });
+      for (let spin = 0; spin < 16; spin++) yield () => runnerSprite(who, { ...pose, air: true, spin: angle(spin, 16) });
+      yield () => runnerSprite(who, { ...pose, fly: true, air: true });
+    }
+  }
+  for (const kind in THING) for (let f = 0; f < 8; f++) yield () => thingSprite(kind, (angle(f, 8) + 0.01) / THING[kind][1]);
+  for (const kind in OBSTACLES) for (let f = 0; f <= 5; f++) yield () => boxSprite(kind, f / 5);
+}
+// Works through the list for up to `budget` milliseconds, then goes on in the next frame.
+// Once through, it rests until something new is ahead.
+let list, listFor = '';
+export function prepare(s, view, budget) {
+  const now = `${skyKey(s.cam + AHEAD)}/${Math.floor(s.cam / 400)}/${s.plats.at(-1)?.id}/${s.players.length}/${view.cols}/${view.rows}/${view.ground}`;
+  if (now !== listFor) { listFor = now; list = upcoming(s, view); }
+  const end = performance.now() + budget;
+  while (list && performance.now() < end) {
+    const { value: make, done } = list.next();
+    if (done) list = null; else make();
+  }
 }
 
 // ---------- whole frame ----------

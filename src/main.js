@@ -2,9 +2,10 @@ import { createRun, step, score, STEP, TUNE } from './sim.js';
 import * as art from './art.js';
 import { createInput } from './input.js';
 import * as audio from './audio.js';
+import { createMeter } from './fps.js';
 
 const $ = (id) => document.getElementById(id);
-const canvas = $('game'), g = canvas.getContext('2d');
+const canvas = $('game'), g = canvas.getContext('2d', { alpha: false });
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('dachsprint.' + k)) ?? d; } catch { return d; } },
@@ -15,7 +16,8 @@ if (matchMedia('(pointer: coarse)').matches) document.documentElement.dataset.in
 let screen = 'menu', view = { W: 1280, cols: 427, rows: 240, ground: 600 };
 let players = 1; // 2 in couch co-op
 let run = createRun(7), parts = [], shake = 0, spare = 0, last = 0, clock = 0, overAt = 0;
-let sound = store.get('sound', true);
+let sound = store.get('sound', true), showsFps = store.get('fps', false);
+const meter = createMeter();
 
 // ---------- screens ----------
 function go(name) {
@@ -40,6 +42,11 @@ function toggleSound() {
   sound = !sound; store.set('sound', sound); audio.unlock(); showSound();
 }
 function showSound() { audio.setSound(sound); document.querySelectorAll('.sound').forEach((b) => { b.textContent = sound ? 'Sound on' : 'Sound off'; }); }
+function toggleFps() { showsFps = !showsFps; store.set('fps', showsFps); showFps(); }
+function showFps() {
+  $('fps').hidden = !showsFps;
+  document.querySelectorAll('.fps').forEach((b) => b.setAttribute('aria-checked', showsFps));
+}
 // Two players gather more pears than one, so each mode keeps its own list.
 const scoreList = (count) => (count === 2 ? 'scores2' : 'scores');
 function showBest() {
@@ -87,6 +94,7 @@ $('resume').onclick = resume;
 $('pause').onclick = pause;
 document.querySelectorAll('.home').forEach((b) => { b.onclick = home; });
 document.querySelectorAll('.sound').forEach((b) => { b.onclick = toggleSound; });
+document.querySelectorAll('.fps').forEach((b) => { b.onclick = toggleFps; });
 addEventListener('blur', pause);
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
@@ -156,6 +164,7 @@ function frame(ms) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (ms - last) / 1000 || 0);
   last = ms; clock += dt;
+  if (meter.tick(ms) && showsFps) $('fps').textContent = `${meter.fps} fps, worst ${meter.worst} ms`;
   input.pollPads();
   if (screen === 'play') {
     spare += dt;
@@ -178,6 +187,7 @@ function frame(ms) {
     t: clock, parts, menu, shake: calm.matches ? 0 : shake, lead: screen === 'play' ? spare : 0,
   });
   if (menu) art.poster(g, view, clock, calm.matches);
+  if (screen !== 'paused') art.prepare(run, view, 2);
 }
 
 // ---------- help panel ----------
@@ -211,8 +221,8 @@ function help() {
 new MutationObserver(() => { help(); resize(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-input'] });
 for (const c of document.querySelectorAll('[data-icon]')) art.icon(c, c.dataset.icon);
 
-drawArrows(document); help(); showSound(); showBest(); resize(); hud();
+drawArrows(document); help(); showSound(); showFps(); showBest(); resize(); hud();
 requestAnimationFrame(frame);
 
 // For the browser test: read-only peek at the running game.
-window.dachsprint = { get run() { return run; }, get screen() { return screen; } };
+window.dachsprint = { get run() { return run; }, get screen() { return screen; }, meter };

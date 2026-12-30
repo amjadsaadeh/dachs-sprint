@@ -15,7 +15,7 @@
 
 <div id="hud">
   <div class="left"><div class="team"><canvas data-icon="badger"></canvas><div id="lives0" class="lives" role="img" aria-label="Badger: 3 lives"></div></div><div class="team second"><canvas data-icon="dolphin"></canvas><div id="lives1" class="lives" role="img" aria-label="Dolphin: 3 lives"></div></div><div class="pears"><canvas data-icon="pear"></canvas><span id="pears">0</span></div></div>
-  <div id="score">0</div>
+  <div><div id="score">0</div><div id="fps" hidden></div></div>
   <button id="pause" aria-label="Pause"><i></i><i></i></button>
 </div>
 
@@ -28,7 +28,7 @@
   <header>
     <h1>Dachsprint</h1>
     <p>One badger, a whole town of roofs, and somebody left their moving boxes up here.</p>
-    <div class="row"><button id="play" class="main">Run</button><button id="duo">2 players</button><button class="sound">Sound on</button><span id="best"></span></div>
+    <div class="row"><button id="play" class="main">Run</button><button id="duo">2 players</button><button class="sound">Sound on</button><button class="fps" role="switch" aria-checked="false">Show fps<i></i></button><span id="best"></span></div>
   </header>
   <section id="help" aria-label="How to play">
     <dl class="keys"></dl>
@@ -49,7 +49,7 @@
   <p id="turn">Turn your phone sideways to see further ahead.</p>
 </main>
 
-<div id="paused" class="screen card"><h2>Paused</h2><div class="row"><button id="resume" class="main">Keep running</button><button class="home">Menu</button><button class="sound">Sound on</button></div></div>
+<div id="paused" class="screen card"><h2>Paused</h2><div class="row"><button id="resume" class="main">Keep running</button><button class="home">Menu</button><button class="sound">Sound on</button><button class="fps" role="switch" aria-checked="false">Show fps<i></i></button></div></div>
 
 <div id="over" class="screen card" aria-live="polite">
   <h2 id="verdict">Game over</h2>
