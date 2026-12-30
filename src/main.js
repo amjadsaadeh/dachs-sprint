@@ -5,7 +5,7 @@ import * as audio from './audio.js';
 import { createMeter } from './fps.js';
 
 const $ = (id) => document.getElementById(id);
-const canvas = $('game'), g = canvas.getContext('2d', { alpha: false });
+const canvas = $('game'), g = canvas.getContext('2d', { alpha: false, ...art.PLAIN });
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('dachsprint.' + k)) ?? d; } catch { return d; } },
