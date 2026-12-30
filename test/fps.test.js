@@ -56,11 +56,11 @@ function spy() {
   });
 }
 
-async function openPhone(t) {
+async function openPhone(t, query = '') {
   const root = fileURLToPath(new URL('..', import.meta.url));
   const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
   const server = createServer(async (req, res) => {
-    const path = normalize(req.url === '/' ? '/index.html' : req.url);
+    const path = normalize(req.url.replace(/\?.*/, '').replace(/\/$/, '/index.html'));
     try { const body = await readFile(join(root, path)); res.setHeader('content-type', types[extname(path)] ?? 'text/plain'); res.end(body); } catch { res.statusCode = 404; res.end(); }
   });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
@@ -103,7 +103,7 @@ async function openPhone(t) {
   await send('Emulation.setDeviceMetricsOverride', { width: 844, height: 390, deviceScaleFactor: 3, mobile: true });
   await send('Emulation.setTouchEmulationEnabled', { enabled: true });
   await send('Page.addScriptToEvaluateOnNewDocument', { source: `(${spy})()` });
-  await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/` });
+  await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/${query}` });
   await wait(1000);
   return { send, run, tap, errors };
 }
@@ -154,4 +154,18 @@ test('runs smoothly on a phone', { skip: !chrome && !process.env.CI && 'no Chrom
   await run(() => document.querySelector('#pause').click());
   await tap('#paused .fps');
   assert.deepEqual([(await fps()).on, (await fps()).shown], ['false', false]);
+});
+
+test('the speed check goes through all rounds and leaves the game as it was', { skip: !chrome && !process.env.CI && 'no Chrome found, set CHROME_PATH', timeout: 60000 }, async (t) => {
+  const { run, tap, errors } = await openPhone(t, '?check=200');
+  const look = () => run(() => ['game', 'hud', 'touch'].map((id) => document.getElementById(id).style.visibility + document.getElementById(id).style.imageRendering));
+  const before = await look();
+  await tap('#check button');
+  let text = '';
+  for (let i = 0; i < 40 && !text.includes('Copying'); i++) { await wait(250); text = await run(() => document.querySelector('#check pre').textContent); }
+  assert.deepEqual(errors, []);
+  assert.doesNotMatch(text, /INTERRUPTED/);
+  assert.equal(text.match(/^[A-Z][a-z ]+ +[1-9][\d.]* +[\d.]+ +[\d.]+$/gm)?.length, 9, text);
+  assert.equal(text.match(/ ms$/gm)?.length, 5, text);
+  assert.deepEqual(await look(), before);
 });

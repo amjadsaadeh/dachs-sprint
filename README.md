@@ -69,6 +69,7 @@ Click **2 players** on the title screen, or press 2 on the keyboard or Y on a co
 - `src/input.js`: keyboard, controllers and touch. `src/audio.js`: sound effects and the 8-bit theme. The melody is written as note names in `THEME`.
 - `fonts/`: Press Start 2P and Jersey 10, both under the SIL Open Font License (texts alongside). The game loads nothing from other sites.
 - `src/fps.js`: the frame timing behind the fps display.
+- `src/check.js`: the speed check below.
 - `src/main.js`: screens, loop and effects.
 
 `npm test` checks the rules. One test plays generated levels with a look-ahead player to
@@ -78,6 +79,9 @@ make sure no spot is impossible to survive.
 the fps and frame times, and fails if a frame needs too many draw calls or late-made sprites. It needs Chrome or Chromium
 (`CHROME_PATH` if it is not found) and is skipped without one, except on the build server. Its fps are for
 comparing two versions on the same computer; for the real figure, use the switch on the phone itself.
+
+To find out what is slow on a device, open the game with `?check` at the end of the address. It plays by
+itself for about half a minute, switches off one thing at a time and shows the frame times in a table.
 
 ## Deploy
 
