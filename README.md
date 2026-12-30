@@ -1,7 +1,8 @@
 # Dachsprint
 
 An endless runner for the browser. A badger (*Dachs*) sprints across the roofs (*Dach*) of an
-old town; the town scrolls by itself and gets faster the further you get.
+old town; the town scrolls by itself and gets faster the further you get. A second player can
+join on the same screen as a dolphin.
 
 ![Title screen with the badger running past the town at sunset](docs/menu.png)
 
@@ -9,8 +10,9 @@ old town; the town scrolls by itself and gets faster the further you get.
 
 | | |
 |---|---|
-| ![The badger upside down in mid-air above an awning](docs/salto.png) <br> A salto up to the high awnings | ![The badger hanging from a kite, following a trail of pears](docs/kite.png) <br> Kite: fly above everything |
-| ![The badger in a glowing bubble breaking through boxes at night](docs/umbrella.png) <br> Umbrella: smash through boxes | ![The game on a phone held sideways, with on-screen buttons](docs/phone.png) <br> Touch controls on a phone |
+| ![The badger upside down in mid-air above an awning](docs/salto.png) <br> A salto up to the high awnings | ![The badger hanging from a kite above the awnings](docs/kite.png) <br> Kite: fly above everything |
+| ![The badger in a glowing bubble breaking through boxes](docs/umbrella.png) <br> Umbrella: smash through boxes | ![The game on a phone held sideways, with on-screen buttons](docs/phone.png) <br> Touch controls on a phone |
+| ![Badger and dolphin on the same roof, the dolphin in the middle of a salto](docs/coop.png) <br> Couch co-op: badger and dolphin | |
 
 ## Play
 
@@ -30,16 +32,36 @@ Opening `index.html` directly from disk does not work, because browsers block mo
 | Pause | P or Esc | Start | Pause button |
 | Sound | M | | Menu |
 
+### Two players
+
+Click **2 players** on the title screen, or press 2 on the keyboard or Y on a controller.
+
+| | Move | Small jump | Big salto jump | Dive / drop | Controller |
+|---|---|---|---|---|---|
+| Badger | A D | Space | W | S | the first to press a button |
+| Dolphin | ← → | Enter or numpad 0 | ↑ | ↓ | the second to press a button |
+
+- The keys keep working next to the controllers, so one controller and one keyboard are enough.
+- Each player has three lives and their own kite and umbrella. Pears and score are shared.
+- When one player is out, the other keeps running; the run ends when both are out.
+- **Lifebuoy**: appears on an awning a few seconds after a player goes out, and again if you miss
+  it. Grab it to bring your partner back with one life.
+- The kite only speeds up the town when nobody is left on the roofs.
+- Many keyboards miss some combinations of three or more keys. If jumps get lost, use a controller.
+
+### Rules
+
 - Distance earns points, a pear earns 50.
 - You have three lives; a stack of boxes costs one.
 - **Kite**: fly above everything for about 3 seconds, along a trail of pears.
 - **Umbrella**: for 6 seconds you smash boxes instead of getting hurt.
-- The five best scores are kept in the browser you play in.
+- The five best scores are kept in the browser you play in, separately for one and two players.
 
 ## Code
 
 - `src/sim.js`: the rules. No drawing, fully repeatable from a seed. Balance values are in `TUNE`.
-- `src/art.js`: all drawing. `src/input.js`: the three controls. `src/audio.js`: sound and music.
+- `src/art.js`: all drawing except the runners. `src/runners.js`: badger and dolphin as pixel art,
+  built from small text maps you can edit by hand. `src/input.js`: keyboard, controllers and touch. `src/audio.js`: sound and music.
 - `src/main.js`: screens, loop and effects.
 
 `npm test` checks the rules. One test plays generated levels with a look-ahead player to
