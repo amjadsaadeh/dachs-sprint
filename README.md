@@ -66,7 +66,7 @@ Click **2 players** on the title screen, or press 2 on the keyboard or Y on a co
 - `src/art.js`: all drawing. Shapes are baked into hard-edged sprites at one pixel per 3 game units (`PX`);
   the page enlarges each to a whole number of screen pixels, so how far ahead you see varies a little with the window size.
 - `src/frames.js`: the runners' bodies, legs and arms as hand-drawn pixels, eight frames per stride. Edit the letters to change them.
-- `src/input.js`: keyboard, controllers and touch. `src/audio.js`: sound and music.
+- `src/input.js`: keyboard, controllers and touch. `src/audio.js`: sound effects and the 8-bit theme. The melody is written as note names in `THEME`.
 - `fonts/`: Press Start 2P and Jersey 10, both under the SIL Open Font License (texts alongside). The game loads nothing from other sites.
 - `src/fps.js`: the frame timing behind the fps display.
 - `src/main.js`: screens, loop and effects.
