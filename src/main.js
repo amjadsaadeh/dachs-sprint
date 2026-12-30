@@ -95,6 +95,7 @@ $('pause').onclick = pause;
 document.querySelectorAll('.home').forEach((b) => { b.onclick = home; });
 document.querySelectorAll('.sound').forEach((b) => { b.onclick = toggleSound; });
 document.querySelectorAll('.fps').forEach((b) => { b.onclick = toggleFps; });
+for (const n of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(n, audio.unlock, true);
 addEventListener('blur', pause);
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
@@ -177,9 +178,9 @@ function frame(ms) {
       run.events.forEach(react);
       if (run.over) { finish(); break; }
     }
-    audio.music(run.speed);
     hud();
   }
+  audio.music(screen === 'play' || screen === 'menu' ? screen : '', run.speed);
   if (screen !== 'paused') fade(dt);
   const menu = screen === 'menu';
   if (menu && !calm.matches) run.cam = (clock * 60) % 60000;
