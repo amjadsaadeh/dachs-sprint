@@ -64,6 +64,7 @@ Click **2 players** on the title screen, or press 2 on the keyboard or Y on a co
   the page enlarges each to a whole number of screen pixels, so how far ahead you see varies a little with the window size.
 - `src/frames.js`: the runners' bodies, legs and arms as hand-drawn pixels, eight frames per stride. Edit the letters to change them.
 - `src/input.js`: keyboard, controllers and touch. `src/audio.js`: sound and music.
+- `fonts/`: Press Start 2P and Jersey 10, both under the SIL Open Font License (texts alongside). The game loads nothing from other sites.
 - `src/main.js`: screens, loop and effects.
 
 `npm test` checks the rules. One test plays generated levels with a look-ahead player to
