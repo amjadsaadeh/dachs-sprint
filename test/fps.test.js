@@ -36,10 +36,12 @@ function spy() {
   Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647; // the same town every time
   const frames = window.frameLog = [];
   let calls = 0, sprites = 0, last = 0;
+  const plain = (c) => c.getContext('2d').getContextAttributes().willReadFrequently;
+  window.onGpu = 0;
   const proto = CanvasRenderingContext2D.prototype;
   for (const name of ['fillRect', 'drawImage', 'fill', 'stroke', 'fillText']) {
     const real = proto[name];
-    proto[name] = function (...a) { if (this.canvas.id === 'game') calls++; return real.apply(this, a); };
+    proto[name] = function (...a) { if (this.canvas.id === 'game') { calls++; if (!plain(this.canvas) || (name === 'drawImage' && !plain(a[0]))) onGpu++; } return real.apply(this, a); };
   }
   const create = document.createElement;
   // Sprites made ahead have a time budget; the ones needed at once are what makes a frame late.
@@ -142,6 +144,8 @@ test('runs smoothly on a phone', { skip: !chrome && !process.env.CI && 'no Chrom
   }
   assert.deepEqual(errors, []);
   assert.ok(screen === 'play' && cam > 14200, `should have passed a sky change, got to ${cam}`);
+  // Chrome hardly minds, but Firefox drops to a fraction of its fps.
+  assert.equal(await run(() => onGpu), 0, 'game canvas and sprites must all use PLAIN from art.js');
   assert.equal(helped, 0, 'tapping must not rebuild the help panel');
   assert.ok(at('calls', 1) <= LIMIT.calls, `${at('calls', 1)} draw calls in one frame`);
   assert.ok(at('sprites', 1) <= LIMIT.sprites, `${at('sprites', 1)} sprites made late in one frame`);

@@ -21,8 +21,12 @@ function cached(key, make) {
   cache.set(key, v);
   return v;
 }
-function sheet(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
-const scratch = sheet(1, 1).getContext('2d', { willReadFrequently: true });
+// Asks for a canvas drawn by the processor. The picture is tiny, so that is cheap, while Firefox needs
+// far longer to copy this many small sprites on the graphics chip. The game canvas and all sprites must
+// be of the same kind, or pictures have to travel between the two.
+export const PLAIN = { willReadFrequently: true };
+function sheet(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d', PLAIN); return c; }
+const scratch = sheet(1, 1).getContext('2d');
 let pen; // the sprite being baked: { out, w, h, line, rim }
 
 // w, h and the origin ox, oy are in art pixels; k enlarges the drawing, not its pixels.
