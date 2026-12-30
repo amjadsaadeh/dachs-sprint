@@ -1,9 +1,10 @@
 // Everything drawn on the canvas. All shapes are made here in code.
 import { TUNE, OBSTACLES, camSpeed } from './sim.js';
+import { TORSO, LEG, ARM, BOB, LEAP } from './frames.js';
 
 export const PX = 3; // game units per art pixel; the canvas has one real pixel per art pixel
 const INK = '#241327', CREAM = '#fff3dc';
-const TAU = Math.PI * 2;
+const TAU = Math.PI * 2, RUN = LEG.length; // frames in a stride
 const hash = (n) => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
 const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 const mix = (a, b, t) => { const p = hex(a), q = hex(b); return '#' + p.map((v, i) => Math.round(v + (q[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
@@ -75,6 +76,10 @@ const poly = (g, pts) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.line
 // Badger and dolphin share the body, limbs, scarf and movement; tail and head are their own.
 const BADGER = {
   fur: '#8b8492', belly: '#4c4452', arm: '#4c4452', legs: ['#4c4452', '#5d5464'], scarf: ['#ffc02e', '#d99a10'],
+  body: { a: '#8b8492', b: '#4c4452', c: '#74667e' },
+  armEdge: '#33253a',
+  near: { L: '#a39cab', M: '#746b7c', S: '#5a5063', F: '#4c4452', f: '#372a40' },
+  far: { L: '#4c4452', M: '#4c4452', S: '#3d3346', F: '#372a40', f: '#372a40' },
   tail(g, swing) {
     g.beginPath(); g.moveTo(-20, -34); g.quadraticCurveTo(-46, -44 + swing * 5, -44, -26); g.quadraticCurveTo(-34, -18, -18, -22); g.closePath(); paint(g, '#a9a3ac');
   },
@@ -92,6 +97,10 @@ const BADGER = {
 };
 const DOLPHIN = {
   fur: '#4fa3d9', belly: '#e9f6fb', arm: '#3787bd', legs: ['#2c6f9e', '#3787bd'], scarf: ['#ff5c4d', '#c23a3a'],
+  body: { a: '#4fa3d9', b: '#e9f6fb', c: '#497db1' },
+  armEdge: '#234a78',
+  near: { L: '#84bfe4', M: '#3787bd', S: '#38689d', F: '#2c5a8a', f: '#25406c' },
+  far: { L: '#2c5a8a', M: '#2c5a8a', S: '#25406c', F: '#25406c', f: '#25406c' },
   tail(g, swing) {
     // tail stem ending in a fluke
     const y = swing * 5;
@@ -111,14 +120,51 @@ const DOLPHIN = {
 const CAST = { badger: BADGER, dolphin: DOLPHIN };
 const BY_PLAYER = ['badger', 'dolphin'];
 
+// Copies a hand-drawn picture from frames.js into the sprite, turned the way the runner is.
+function stamp(g, { top, rows }, colors) {
+  const fill = (color, wanted) => {
+    g.beginPath();
+    rows.forEach((row, y) => [...row].forEach((c, x) => { if (wanted(c)) g.rect((x - 12) * PX, (y + top - 16) * PX, PX, PX); }));
+    paint(g, color, false);
+  };
+  // Ink goes below everything, so turning the picture leaves no holes.
+  fill(colors['#'] ?? INK, (c) => c !== '.');
+  for (const [c, color] of Object.entries(colors)) if (c !== '#' && rows.some((row) => row.includes(c))) fill(color, (d) => d === c);
+}
+
 // Origin is between the feet, facing right, about 86 px tall.
 // run is the angle of the stride, flap the angle of the scarf's flutter.
-function runner(g, look, { run = 0, air = false, spin = 0, fly = false, flap = 0, wave = false }) {
+function runner(g, look, pose) {
+  const { run = 0, air = false, spin = 0, fly = false, flap = 0 } = pose;
   g.save();
   g.lineJoin = g.lineCap = 'round';
   g.translate(0, -40); g.rotate(spin + (fly ? 0.35 : 0)); g.translate(0, 40);
   const swing = air || fly ? 0.9 : Math.sin(run) * 0.95;
-  const bob = air || fly ? 0 : Math.round((Math.abs(Math.cos(run)) * 4) / PX) * PX;
+  // The big poster has room for round shapes; in the game every pixel of the body is drawn by hand.
+  if (pen.k > 1.5) posterBody(g, look, pose, swing); else gameBody(g, look, pose, swing);
+  // scarf tails
+  for (const [k, c] of [[1, look.scarf[1]], [0, look.scarf[0]]]) {
+    const f = Math.sin(flap + k) * 5;
+    g.beginPath(); g.moveTo(-6, -58); g.quadraticCurveTo(-28, -66 + f + k * 7, -48, -54 - f + k * 9); g.lineTo(-46, -44 - f + k * 9); g.quadraticCurveTo(-26, -53 + f + k * 7, -5, -48); g.closePath(); paint(g, c);
+  }
+  look.head(g);
+  // scarf band
+  g.beginPath(); g.moveTo(-13, -57); g.quadraticCurveTo(3, -43, 20, -51); g.lineTo(19, -42); g.quadraticCurveTo(1, -35, -15, -48); g.closePath(); paint(g, look.scarf[0]);
+  g.restore();
+}
+
+function gameBody(g, look, { run = 0, air, fly }, swing) {
+  const f = Math.round((run / TAU) * RUN) % RUN, leap = air || fly;
+  g.save(); g.translate(PX, 0); stamp(g, leap ? LEAP.far : LEG[(f + RUN / 2) % RUN], look.far); g.restore();
+  const bob = leap ? 0 : BOB[f] * PX;
+  g.translate(0, bob);
+  look.tail(g, swing);
+  stamp(g, TORSO, look.body);
+  g.translate(0, -bob); stamp(g, leap ? LEAP.near : LEG[f], look.near); g.translate(0, bob);
+  stamp(g, leap ? LEAP.arm : ARM[f], { ...look.near, s: look.body.c, '#': look.armEdge }); // softer than ink, as it lies on the body
+}
+function posterBody(g, look, { run = 0, wave = false }, swing) {
+  const bob = Math.round((Math.abs(Math.cos(run)) * 4) / PX) * PX;
   const leg = (a, c) => {
     g.save(); g.translate(-3, -22 - bob); g.rotate(-a);
     g.beginPath(); g.roundRect(-7, -4, 14, 23, 7); paint(g, c);
@@ -133,17 +179,8 @@ function runner(g, look, { run = 0, air = false, spin = 0, fly = false, flap = 0
   g.save(); ell(g, 0, -36, 23, 21, -0.25); g.clip(); ell(g, 11, -27, 17, 17); paint(g, look.belly, false); g.restore();
   g.translate(0, bob); leg(swing, look.legs[1]); g.translate(0, -bob);
   // arm
-  g.save(); g.translate(5, -42); g.rotate(wave ? -2.3 + Math.sin(run) * 0.3 : fly ? -1.9 : air ? -1.2 : swing * 0.9);
+  g.save(); g.translate(5, -42); g.rotate(wave ? -2.3 + Math.sin(run) * 0.3 : swing * 0.9);
   g.beginPath(); g.roundRect(-6, -3, 12, 25, 6); paint(g, look.arm); g.restore();
-  // scarf tails
-  for (const [k, c] of [[1, look.scarf[1]], [0, look.scarf[0]]]) {
-    const f = Math.sin(flap + k) * 5;
-    g.beginPath(); g.moveTo(-6, -58); g.quadraticCurveTo(-28, -66 + f + k * 7, -48, -54 - f + k * 9); g.lineTo(-46, -44 - f + k * 9); g.quadraticCurveTo(-26, -53 + f + k * 7, -5, -48); g.closePath(); paint(g, c);
-  }
-  look.head(g);
-  // scarf band
-  g.beginPath(); g.moveTo(-13, -57); g.quadraticCurveTo(3, -43, 20, -51); g.lineTo(19, -42); g.quadraticCurveTo(1, -35, -15, -48); g.closePath(); paint(g, look.scarf[0]);
-  g.restore();
 }
 
 // ---------- things on the roofs ----------
@@ -212,10 +249,10 @@ const beat = (angle, n) => ((Math.floor((angle / TAU) * n) % n) + n) % n;
 const angle = (frame, n) => (frame / n) * TAU;
 
 function runnerSprite(who, { run = 0, flap = 0, spin = 0, air = false, fly = false, wave = false }, k = 1) {
-  const a = air || fly ? 0 : beat(run, 8), f = beat(flap, 4), r = beat(spin + TAU / 32, 16);
+  const a = air || fly ? 0 : beat(run, RUN), f = beat(flap, 4), r = beat(spin + TAU / 32, 16);
   const size = Math.ceil(64 * k);
   return bake(`${who}/${a}/${f}/${r}/${+air}${+fly}${+wave}/${k}`, size, size, size >> 1, Math.round(45 * k), (g) =>
-    runner(g, CAST[who], { run: angle(a, 8), flap: angle(f, 4), spin: angle(r, 16), air, fly, wave }), k);
+    runner(g, CAST[who], { run: angle(a, RUN), flap: angle(f, 4), spin: angle(r, 16), air, fly, wave }), k);
 }
 const boxSprite = (kind, fallen) => {
   const f = Math.round(fallen * 5);

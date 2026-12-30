@@ -52,7 +52,7 @@ button:focus-visible { outline: var(--u) solid #fff; outline-offset: calc(2 * va
 #menu { flex-direction: column; justify-content: space-between; padding: max(5vh, env(safe-area-inset-top)) max(4vw, env(safe-area-inset-right)) max(3vh, env(safe-area-inset-bottom)) max(4vw, env(safe-area-inset-left)); overflow-y: auto; touch-action: pan-y; }
 #menu header { max-width: 640px; }
 h1 { --o: calc(var(--p) * 2); font-size: calc(var(--p) * 24); line-height: 1; color: var(--cream); margin-left: var(--o); white-space: nowrap; }
-#menu header p { font-size: clamp(19px, 3.4vmin, 26px); max-width: 25em; text-wrap: balance; margin: 20px 0 18px; padding: 8px 14px; background: var(--ink); color: var(--cream); width: fit-content; }
+#menu header p { font-size: clamp(19px, 3.4vmin, 26px); max-width: 18em; text-wrap: balance; margin: 20px 0 18px; padding: 8px 14px; background: var(--ink); color: var(--cream); width: fit-content; }
 #best { font-weight: 400; background: var(--ink); color: var(--cream); padding: 6px 12px; }
 #best:empty { display: none; }
 #help { margin-top: auto; display: flex; gap: 14px 32px; align-items: center; justify-content: space-between; background: var(--cream); box-shadow: var(--frame); padding: 12px 22px; }
