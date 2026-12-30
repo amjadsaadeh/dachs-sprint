@@ -12,7 +12,7 @@ const store = {
 };
 if (matchMedia('(pointer: coarse)').matches) document.documentElement.dataset.input = 'touch';
 
-let screen = 'menu', view = { W: 1280, H: 720, ground: 600, scale: 1 };
+let screen = 'menu', view = { W: 1280, cols: 427, rows: 240, ground: 600 };
 let players = 1; // 2 in couch co-op
 let run = createRun(7), parts = [], shake = 0, spare = 0, last = 0, clock = 0, overAt = 0;
 let sound = store.get('sound', true);
@@ -91,21 +91,27 @@ addEventListener('blur', pause);
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
 // ---------- view ----------
+// The canvas holds one pixel per art pixel; CSS enlarges each to a whole number of screen pixels.
 function resize() {
-  const w = innerWidth, h = innerHeight, dpr = Math.min(2, devicePixelRatio || 1);
+  const w = innerWidth, h = innerHeight, dpr = devicePixelRatio || 1;
   if (!w || !h) return;
-  const W = Math.max(900, (720 * w) / h), scale = w / W, H = h / scale;
+  const ideal = Math.max(900, (720 * w) / h) / art.PX; // art pixels across, before rounding
+  // Rounds down more often than up: seeing a bit further is fairer than seeing less.
+  let zoom = Math.max(1, Math.ceil((w * dpr) / ideal - 0.6));
+  if (zoom > 1 && (w * dpr) / zoom < 880 / art.PX) zoom--;
+  const cols = Math.ceil((w * dpr) / zoom), rows = Math.ceil((h * dpr) / zoom);
   const touch = document.documentElement.dataset.input === 'touch';
   // Tall screens put the roof higher; thumbs then rest below the action.
-  view = { W, H, scale, ground: H * (w / h < 1 ? 0.64 : touch ? 0.79 : 0.84) };
-  run.width = W;
-  const cw = Math.round(w * dpr), ch = Math.round(h * dpr);
-  if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
-  g.setTransform((cw / W), 0, 0, (ch / H), 0, 0);
+  view = { W: cols * art.PX, cols, rows, ground: Math.round(rows * (w / h < 1 ? 0.64 : touch ? 0.79 : 0.84)) * art.PX };
+  run.width = view.W;
+  if (canvas.width !== cols || canvas.height !== rows) { canvas.width = cols; canvas.height = rows; }
+  canvas.style.width = `${(cols * zoom) / dpr}px`; canvas.style.height = `${(rows * zoom) / dpr}px`;
+  // Size of one art pixel on the page; --u is the same or double, so small screens stay readable.
+  const p = zoom / dpr, root = document.documentElement.style;
+  root.setProperty('--p', `${p}px`); root.setProperty('--u', `${p < 2 ? p * 2 : p}px`);
 }
 addEventListener('resize', resize);
 
-const HEART = '<svg viewBox="0 0 28 26"><path d="M14 23C5 16 3 12 3 8.500 3 2.500 11 1.500 14 7 17 1.500 25 2.500 25 8.500 25 12 23 16 14 23Z" stroke="#241327" stroke-width="3" stroke-linejoin="round" fill="F"/></svg>';
 const NAMES = ['Badger', 'Dolphin'];
 const shown = {};
 function hud() {
@@ -115,7 +121,9 @@ function hud() {
   run.players.forEach((p, n) => set('lives' + n, p.out && !run.over ? 'out' : p.lives, (v) => {
     const el = $('lives' + n);
     if (v === 'out') { el.textContent = 'Find the lifebuoy!'; el.setAttribute('aria-label', `${NAMES[n]} is out`); return; }
-    el.innerHTML = Array.from({ length: TUNE.lives }, (_, i) => HEART.replace('"F"', i < v ? '"#ff4b4b"' : '"#0005"')).join('');
+    el.replaceChildren(...Array.from({ length: TUNE.lives }, (_, i) => {
+      const c = document.createElement('canvas'); art.icon(c, i < v ? 'heart' : 'heartless'); return c;
+    }));
     el.setAttribute('aria-label', `${NAMES[n]}: ${v} lives`);
   }));
 }
@@ -133,7 +141,7 @@ function react(e) {
   if (e.type === 'kite') label(x, h + 110, 'Kite!', '#ff9a7a');
   if (e.type === 'shield') label(x, h + 110, 'Umbrella!', '#7df5e2');
   if (e.type === 'smash') { burst(e.x, e.h + 35, 14, '#dda25c'); shake = 7; }
-  if (e.type === 'hit') { burst(e.x, e.h + 35, 12, '#ff4b4b'); label(x, h + 110, '−1 life', '#ff7a6b'); shake = 16; }
+  if (e.type === 'hit') { burst(e.x, e.h + 35, 12, '#ff4b4b'); label(x, h + 110, '-1 life', '#ff7a6b'); shake = 16; }
   if (e.type === 'out') { burst(x, h + 40, 20, '#fff3dc'); label(x, h + 150, `${NAMES[e.who]} is out!`, '#fff3dc'); }
   if (e.type === 'back') { burst(x, h + 40, 20, '#7df5e2'); label(x + 60, h - 170, `${NAMES[e.who]} is back!`, '#7df5e2'); }
 }
@@ -169,18 +177,7 @@ function frame(ms) {
   art.drawScene(g, menu ? { ...run, plats: [], obs: [], items: [] } : run, view, {
     t: clock, parts, menu, shake: calm.matches ? 0 : shake, lead: screen === 'play' ? spare : 0,
   });
-  if (menu) poster();
-}
-function poster() {
-  // The big badger next to the title; portrait screens get it between title and help.
-  const tall = view.W / view.H < 1, k = tall ? 3.4 : Math.min(4.6, view.W / 300);
-  g.save(); g.translate(view.W * (tall ? 0.52 : 0.78), view.ground - (tall ? 60 : 34)); g.scale(k, k);
-  // The dolphin peeks out from behind.
-  g.save(); g.translate(tall ? 48 : 34, -34); g.scale(0.62, 0.62);
-  art.dolphin(g, { run: calm.matches ? 2.4 : clock * 7 + 1.6, t: clock });
-  g.restore();
-  art.badger(g, { run: calm.matches ? 0.8 : clock * 7, t: clock, wave: true });
-  g.restore();
+  if (menu) art.poster(g, view, clock, calm.matches);
 }
 
 // ---------- help panel ----------
@@ -189,26 +186,32 @@ const HELP = {
   pad: ['Stick', 'Stick down', 'A', 'B or Y'],
   touch: ['◀ ▶', '▼', 'Jump', 'Salto'],
 };
+const ARROWS = { '←': 'left', '→': 'right', '↑': 'up', '↓': 'down', '◀': 'left', '▶': 'right', '▼': 'down' };
+// Replaces arrow characters by pixel pictures of them.
+function drawArrows(root) {
+  for (const el of root.querySelectorAll('dt, td, [data-act]')) {
+    if (![...el.textContent].some((c) => ARROWS[c])) continue;
+    el.replaceChildren(...[...el.textContent].map((c) => {
+      if (!ARROWS[c]) return c;
+      const pic = document.createElement('canvas');
+      pic.className = 'arrow'; pic.setAttribute('role', 'img'); pic.setAttribute('aria-label', ARROWS[c]);
+      art.icon(pic, ARROWS[c]);
+      return pic;
+    }));
+  }
+}
 function help() {
   const names = HELP[document.documentElement.dataset.input] ?? HELP.keys;
   const what = ['Move', 'Dive or drop', 'Small jump', 'Big salto jump'];
   document.querySelector('.keys').replaceChildren(...names.flatMap((n, i) => {
     const a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = n; b.textContent = what[i]; return [a, b];
   }));
+  drawArrows(document.querySelector('.keys'));
 }
 new MutationObserver(() => { help(); resize(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-input'] });
-for (const c of document.querySelectorAll('[data-icon]')) {
-  c.width = c.height = 156;
-  const q = c.getContext('2d'); q.scale(1.5, 1.5); q.translate(52, 52);
-  const kind = c.dataset.icon;
-  if (kind === 'stack') { q.translate(0, 34); art.obstacle(q, 'stack'); }
-  if (kind === 'pear') { q.scale(1.7, 1.7); q.translate(0, 4); art.pearIcon(q); }
-  if (kind === 'kite') { q.scale(0.95, 0.95); q.translate(4, -8); art.kiteIcon(q); }
-  if (kind === 'badger' || kind === 'dolphin') { q.scale(1.05, 1.05); q.translate(-13, 72); art[kind](q, { run: 0.8 }); }
-  if (kind === 'shield') { q.scale(1.4, 1.4); art.shieldIcon(q); }
-}
+for (const c of document.querySelectorAll('[data-icon]')) art.icon(c, c.dataset.icon);
 
-help(); showSound(); showBest(); resize(); hud();
+drawArrows(document); help(); showSound(); showBest(); resize(); hud();
 requestAnimationFrame(frame);
 
 // For the browser test: read-only peek at the running game.
