@@ -37,6 +37,7 @@ export function setSound(v) { on = v; if (out) out.gain.value = v ? LOUD : 0; }
 // While the browser still blocks sound its clock stands still; anything
 // scheduled then would come out all at once later.
 const ready = () => ctx?.state === 'running';
+export const state = () => ctx?.state ?? 'off';
 function tone(from, to, len, type = 'pulse', vol = 0.2, at = 0, bus = fx) {
   if (!ready()) return;
   const t = Math.max(ctx.currentTime, at), o = ctx.createOscillator(), g = ctx.createGain();

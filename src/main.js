@@ -227,3 +227,4 @@ requestAnimationFrame(frame);
 
 // For the browser test: read-only peek at the running game.
 window.dachsprint = { get run() { return run; }, get screen() { return screen; }, meter };
+if (new URLSearchParams(location.search).has('check')) import('./check.js');
